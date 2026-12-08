@@ -10,9 +10,21 @@ UENUM(meta = (Bitflags, UseEnumValuesAsMaskValuesInEditor = "true"))
 enum class EROPMovementInputFlags : uint8
 {
     None = 0            UMETA(Hidden),
+
+    /* 질주 상태, 질주 입력이 눌렸을때 설정 */
     Sprint = 1 << 0,
+
     Guard = 1 << 1,
+
     Focus = 1 << 2,
+
+    /* 행동 중 걷기 제한. 입력이 아니라 조작 중인 머신의 태그(State.Action 및 하위 태그)로 켜지지만,
+       이동 패킷에 실어 서버와 같은 시점에 적용하기 위해 입력 플래그에 둔다. */
+    Action = 1 << 3,
+
+    /* 전신 어빌리티(공격 등) 실행 중. Action과 같은 이유로 입력 플래그에 둔다.
+       조작 중인 머신의 태그(State.UseAbility 및 하위 태그)로 켜진다. */
+    UseAbility = 1 << 4,
 };
 ENUM_CLASS_FLAGS(EROPMovementInputFlags);
 
@@ -24,8 +36,20 @@ UENUM(meta = (Bitflags, UseEnumValuesAsMaskValuesInEditor = "true"))
 enum class EROPMovementStateFlags : uint8
 {
     None = 0            UMETA(Hidden),
+
+    /* 질주 상태 (최대 속도 = SprintMaxWalkSpeed) */
     Sprint = 1 << 0,
+
+    /* 방어 동작 중 걷기 제한 (최대 속도 = ActionMaxWalkSpeed) */
     Guard = 1 << 1,
+
+    /* 타겟 포커싱 걷기 제한 (최대 속도 = ActionMaxWalkSpeed) */
     Focus = 1 << 2,
+
+    /* 행동 중 걷기 제한 (최대 속도 = ActionMaxWalkSpeed) */
+    Action = 1 << 3,
+
+    /* 전신 어빌리티(공격 등) 실행 중. 속도 제한은 없고, 이 상태인 동안 가드·질주 상태가 꺼진다 */
+    UseAbility = 1 << 4,
 };
 ENUM_CLASS_FLAGS(EROPMovementStateFlags);

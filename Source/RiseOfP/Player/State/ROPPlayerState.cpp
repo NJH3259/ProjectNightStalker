@@ -3,11 +3,14 @@
 
 #include "ROPPlayerState.h"
 #include <AbilitySystem/Component/ROPAbilitySystemComponent.h>
+#include <Item/Components/ROPInventoryManagerComponent.h>
+#include <Character/Components/ROPEquipmentActorComponent.h>
 #include <AbilitySystem/Attributes/ROPAttributeSetCommon.h>
 #include <AbilitySystem/Attributes/ROPAttributeSetPlayer.h>
-#include <GlobalDefines/ROPLogDefines.h>
 #include <Player/Controller/ROPPlayerController.h>
 #include <Data/Abilities/AbilitySet/ROPAbilitySet.h>
+#include <FunctionLibrary/ROPGameplayFunctionLibrary.h>
+#include <GlobalDefines/ROPGameplayTags.h>
 #include <GlobalDefines/ROPLogDefines.h>
 
 AROPPlayerState::AROPPlayerState()
@@ -22,6 +25,9 @@ AROPPlayerState::AROPPlayerState()
     //AttributeSet은 AbilitySystemComponent의 소유 액터(PlayerState)에 서브오브젝트로 만들면 자동으로 등록된다.
     AttributeSetCommon = CreateDefaultSubobject<UROPAttributeSetCommon>(TEXT("AttributeSetCommon"));
     AttributeSetPlayer = CreateDefaultSubobject<UROPAttributeSetPlayer>(TEXT("AttributeSetPlayer"));
+
+    /* 플레이어 인벤토리 컴포넌트 생성 */
+    InventoryManagerComponent = CreateDefaultSubobject<UROPInventoryManagerComponent>(TEXT("InventoryManagerComponent"));
 
     //해당 Actor의 초당 리플리케이션 횟수
     //PlayerState의 기본 넷 업데이트 빈도는 1로 설정되어 있기때문에 
@@ -46,6 +52,13 @@ void AROPPlayerState::PostInitializeComponents()
     {
         /* Pawn 변경에 대한 이벤트 델리게이트 바인딩 */
         OnPawnSet.AddUniqueDynamic(this, &ThisClass::OnHandlePawnSet);
+
+        /* Server - 인벤토리의 활성 아이템 변경 이벤트를 받아 플레이어 캐릭터의 장비 액터를 갱신한다 */
+        if (HasAuthority() && InventoryManagerComponent)
+        {
+            InventoryManagerComponent->OnActiveEquipmentItemChanged.AddUObject(this, &ThisClass::OnHandleActiveEquipmentItemChanged);
+        }
+
         if (APawn* CurrentPawn = GetPawn())
         {
             OnHandlePawnSet(this, CurrentPawn, nullptr);
@@ -111,6 +124,46 @@ void AROPPlayerState::OnHandlePawnSet(APlayerState* Player, APawn* NewPawn, APaw
             bGrantedInitialAbilitySet = true;
         }
     }
+
+    /* Server - 이전 캐릭터의 장비 액터를 제거하고 새 캐릭터에 슬롯 묶음별 현재 활성 아이템을 적용 */
+    if (HasAuthority() && InventoryManagerComponent)
+    {
+        if (OldPawn && OldPawn != NewPawn)
+        {
+            if (UROPEquipmentActorComponent* OldEquipmentActorComponent = UROPGameplayFunctionLibrary::GetEquipmentActorComponent(OldPawn))
+            {
+                OldEquipmentActorComponent->ClearAllEquipmentActors();
+            }
+        }
+
+        for (const FROPActiveEquipmentSlot& ActiveSlot : InventoryManagerComponent->GetActiveSlots())
+        {
+            ApplyActiveEquipmentToPawn(NewPawn, ActiveSlot.GroupTag, InventoryManagerComponent->GetActiveItemId(ActiveSlot.GroupTag));
+        }
+    }
+}
+
+void AROPPlayerState::OnHandleActiveEquipmentItemChanged(const FGameplayTag& GroupTag, const FPrimaryAssetId& ItemId)
+{
+    ApplyActiveEquipmentToPawn(GetPawn(), GroupTag, ItemId);
+}
+
+void AROPPlayerState::ApplyActiveEquipmentToPawn(APawn* TargetPawn, const FGameplayTag& GroupTag, const FPrimaryAssetId& ItemId)
+{
+    if (!HasAuthority() || !IsValid(TargetPawn))
+    {
+        return;
+    }
+
+    /* 장비 액터 컴포넌트가 없는 Pawn이면 아무것도 하지 않는다 */
+    UROPEquipmentActorComponent* EquipmentActorComponent = UROPGameplayFunctionLibrary::GetEquipmentActorComponent(TargetPawn);
+    if (!EquipmentActorComponent)
+    {
+        return;
+    }
+
+    /* 슬롯 묶음 태그를 그대로 장비 종류 키로 쓴다. ItemId가 비어 있으면 제거된다 */
+    EquipmentActorComponent->SetEquipmentActor(GroupTag, ItemId);
 }
 
 void AROPPlayerState::BindingAbilityInputToController()

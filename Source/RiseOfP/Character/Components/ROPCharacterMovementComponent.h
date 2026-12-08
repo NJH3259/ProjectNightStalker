@@ -4,7 +4,10 @@
 
 #include <CoreMinimal.h>
 #include <Character/Components/ROPMovementPrediction.h>
+#include <GameplayTagContainer.h>
 #include "ROPCharacterMovementComponent.generated.h"
+
+class UAbilitySystemComponent;
 
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnActiveMovementStateChanged, EROPMovementStateFlags /*OldMovementStateFlags*/, EROPMovementStateFlags /*NewMovementStateFlags*/);
 
@@ -46,6 +49,37 @@ private:
     /** 서버에서 수신한 이동 입력 플래그를 적용한 뒤 해당 이동을 시뮬레이션한다. 클라이언트 재실행 시에는 PrepMoveFor()에서 복원한 입력을 사용한다. */
     virtual void MoveAutonomous(float ClientTimeStamp, float DeltaTime, uint8 CompressedFlags, const FVector& NewAccel) override;
 
+    /* 종료 시 ASC 태그 이벤트 연결 해제 */
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+public:
+    /**
+     * 캐릭터가 자신의 ASC를 알게 된 시점에 호출한다. (플레이어: PlayerState 지정 시)
+     * 이동 입력 플래그에 대응하는 태그들의 추가/제거 이벤트에 연결하고, 현재 태그 상태를 한 번 반영한다.
+     *  - State.Sprint.InputPress      -> 입력 플래그 Sprint
+     *  - State.Guard.InputPress         -> 입력 플래그 Guard
+     *  - State.Action (및 하위 태그)  -> 입력 플래그 Action
+     *  - State.UseAbility (및 하위 태그) -> 입력 플래그 UseAbility
+     * 어빌리티는 태그만 붙이면 되고, 이동 컴포넌트를 직접 호출하지 않는다.
+     * 이미 다른 ASC에 연결되어 있으면 먼저 해제한다.
+     */
+    void BindAbilitySystem(UAbilitySystemComponent* InAbilitySystemComponent);
+
+    /* ASC 태그 이벤트 연결 해제 (PlayerState 해제, 종료 시) */
+    void UnbindAbilitySystem();
+
+    /* 현재 행동 중 걷기 상태인지 여부 반환 (이동 상태 플래그 기준) */
+    UFUNCTION(BlueprintCallable, Category = "ROP | Locomotion")
+    bool IsActionWalking() const;
+
+    /* 현재 가드 이동 상태인지 여부 반환 (이동 상태 플래그 기준) */
+    UFUNCTION(BlueprintCallable, Category = "ROP | Locomotion")
+    bool IsGuarding() const;
+
+    /* 현재 전신 어빌리티(공격 등) 실행 중인지 여부 반환 (이동 상태 플래그 기준) */
+    UFUNCTION(BlueprintCallable, Category = "ROP | Locomotion")
+    bool IsUsingAbility() const;
+
 public:
     /* 현재 실제로 질주 상태인지 여부 반환 (이동 상태 플래그 기준) */
     UFUNCTION(BlueprintCallable, Category = "ROP | Locomotion")
@@ -62,13 +96,6 @@ public:
     FORCEINLINE EROPMovementStateFlags GetActiveMovementStateFlags() const { return ActiveMovementStateFlags; }
 
 public:
-    /* Sprint 입력 시작 (입력 의도만 켠다. 실제 상태는 이동 직전에 결정) */
-    void StartSprint();
-
-    /* Sprint 입력 종료 */
-    void StopSprint();
-
-public:
     FOnActiveMovementStateChanged OnActiveMovementStateChanged;
 
 private:
@@ -78,11 +105,41 @@ private:
     /* OnMovementUpdated 후 상태 플래그 업데이트 (Authority 전용) */
     void OnPostUpdateMoveStateFlags();
 
+    /**
+     * 실제 수행 중인 이동 상태 플래그 변경 (Authority 전용).
+     * 값이 바뀌면 OnActiveMovementStateChanged를 알리고, 상태별 시작/종료 시 Owner의 ASC로 GameplayEvent를 보낸다.
+     *  - Sprint : Event.Character.Movement.SprintStart / SprintEnd (실제로 질주 이동 중일 때)
+     *  - Guard  : Event.Character.Movement.GuardStart / GuardEnd   (실제로 가드 상태일 때, 정지 포함)
+     */
+    void SetActiveMovementStateFlags(EROPMovementStateFlags NewActiveFlags);
+
     /* 이동 입력 플래그와 조건으로부터 이동 상태 플래그를 결정 */
     EROPMovementStateFlags ResolveMovementStateFlags() const;
 
     /* 질주 차단 태그(State.Sprint.Block 및 하위 태그) 보유 여부 */
     bool IsSprintBlocked() const;
+
+    /* Owner의 ASC가 지정한 태그(하위 태그 포함)를 가졌는지 여부 */
+    bool HasOwnerGameplayTag(const FGameplayTag& Tag) const;
+
+    /* 감시 중인 태그의 개수가 0 <-> 1 이상으로 바뀔 때 호출. 그 태그에 대응하는 입력 플래그를 켜고 끈다. */
+    void OnMovementInputTagChanged(const FGameplayTag Tag, int32 NewCount);
+
+    /* 이동 입력 플래그 설정 */
+    void SetMovementInputFlag(EROPMovementInputFlags InputFlag, bool bEnable);
+
+private:
+    /* 태그 하나와 그 태그가 켜고 끄는 이동 입력 플래그의 연결 정보 */
+    struct FMovementInputTagBinding
+    {
+        FGameplayTag Tag;
+        EROPMovementInputFlags InputFlag = EROPMovementInputFlags::None;
+        FDelegateHandle EventHandle;
+    };
+
+    /* 태그 이벤트에 연결한 ASC와 연결 목록 */
+    TWeakObjectPtr<UAbilitySystemComponent> BoundAbilitySystemComponent;
+    TArray<FMovementInputTagBinding> MovementInputTagBindings;
 
 private:
     /* 커스텀 이동 동기화를 위한 MoveData Container */
@@ -107,6 +164,14 @@ private:
     /* 기본 이동 속도 */
     UPROPERTY(EditDefaultsOnly, Category = "Locomotion | Property")
     float BaseMaxWalkSpeed = 400.f;
+
+    /* 행동 중 걷기(무기 교체 등) 이동 속도 */
+    UPROPERTY(EditDefaultsOnly, Category = "Locomotion | Property")
+    float ActionMaxWalkSpeed = 200.f;
+
+    /* 가드 이동 속도. 원작 가드 블렌드 스페이스(BS_Pino_*_Walk_Guard)의 전진 샘플 위치(150)에 맞춘 값 */
+    UPROPERTY(EditDefaultsOnly, Category = "Locomotion | Property")
+    float GuardMaxWalkSpeed = 150.f;
 
     /* 질주 상태를 판단하는 최소 수평 속도 */
     UPROPERTY(EditDefaultsOnly, Category = "Locomotion | Property")

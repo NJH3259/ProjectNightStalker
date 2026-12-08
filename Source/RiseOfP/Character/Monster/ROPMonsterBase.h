@@ -11,6 +11,9 @@ class UROPAbilitySystemComponent;
 class UROPAbilitySet;
 class UROPAttributeSetCommon;
 class UROPAttributeSetMonster;
+class UBehaviorTree;
+class UROPMoveMontageComponent;
+class UROPMonsterSkillComponent;
 
 /**
  * 캐릭터 - 몬스터 베이스 클래스
@@ -36,7 +39,23 @@ protected:
     virtual void PostInitializeComponents() override;
 #pragma endregion
 
+#pragma region[AI]
+public:
+    /* 이 몬스터가 실행할 Behavior Tree (블랙보드는 트리 에셋에 지정된 것을 사용) */
+    UFUNCTION(BlueprintPure, Category = "AI")
+    UBehaviorTree* GetBehaviorTree() const { return BehaviorTree; }
+#pragma endregion
+
 #pragma region[Member Functions]
+public:
+    /* 이동 몽타주 컴포넌트 반환 */
+    UFUNCTION(BlueprintPure, Category = "Character|Component|MoveMontage")
+    UROPMoveMontageComponent* GetMoveMontageComponent() const;
+
+    /* 스킬 쿨타임 컴포넌트 반환 */
+    UFUNCTION(BlueprintPure, Category = "Character|Component|MonsterSkill")
+    UROPMonsterSkillComponent* GetMonsterSkillComponent() const { return MonsterSkillComponent; }
+    
 private:
     /* 초기 Ability 부여 및 GameplayEffect 적용 (서버) */
     void GiveInitialAbilitySet();
@@ -47,9 +66,22 @@ private:
     uint8 bGrantedInitialAbilitySet : 1;
 
 private:
+    /* 이 몬스터가 실행할 Behavior Tree. 배치된 인스턴스에서 바꿀 수 있다. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AI", meta = (AllowPrivateAccess))
+    TObjectPtr<UBehaviorTree> BehaviorTree;
+
     /* 몬스터의 기본 스탯 초기화 정보 */
     UPROPERTY(EditDefaultsOnly, Category = "AbilitySystem", meta = (AllowPrivateAccess))
     FROPMonsterStatInitializeData InitialStatData;
+
+private:
+    /* 이동 몽타주 재생·복제 (BT 이동 태스크가 사용) */
+    UPROPERTY(VisibleAnywhere, Category = "Character|Component|MoveMontage")
+    TObjectPtr<UROPMoveMontageComponent> MoveMontageComponent;
+
+    /* 스킬 쿨타임 (BT Use Skill 노드와 몬스터 콤보 어빌리티가 사용, 서버) */
+    UPROPERTY(VisibleAnywhere, Category = "Character|Component|MonsterSkill")
+    TObjectPtr<UROPMonsterSkillComponent> MonsterSkillComponent;
 
     /* 기본 부여할 Ability 및 GameplayEffect Set */
     UPROPERTY(EditDefaultsOnly, Category = "AbilitySystem", meta = (AllowPrivateAccess))

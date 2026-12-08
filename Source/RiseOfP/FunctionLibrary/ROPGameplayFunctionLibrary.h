@@ -7,7 +7,11 @@
 #include "ROPGameplayFunctionLibrary.generated.h"
 
 class UROPCharacterMovementComponent;
+class UROPEquipmentActorComponent;
+class UROPActionGroupComponent;
+class UROPInventoryManagerComponent;
 class UMotionWarpingComponent;
+class UROPMoveMontageComponent;
 
 /**
  * 게임플레이 시스템에서 공통으로 사용하는 유틸리티 함수 라이브러리
@@ -23,6 +27,22 @@ public:
     static UROPCharacterMovementComponent* GetCharacterMovementComponent(const AActor* Actor);
 
     /* Pawn, Controller, PlayerState등의 참조관계에서 MotionWarpingComponent를 찾아서 반환 */
-    UFUNCTION(BlueprintPure, Category = "LOP|FunctionLibrary")
+    UFUNCTION(BlueprintPure, Category = "ROP|FunctionLibrary")
     static UMotionWarpingComponent* GetMotionWarpingComponent(const AActor* Actor);
+
+    /* Pawn, Controller, PlayerState등의 참조관계에서 EquipmentActorComponent를 찾아서 반환 */
+    UFUNCTION(BlueprintPure, Category = "ROP|FunctionLibrary")
+    static UROPEquipmentActorComponent* GetEquipmentActorComponent(const AActor* Actor);
+
+    /* Pawn, Controller, PlayerState등의 참조관계에서 ActionGroupComponent를 찾아서 반환 */
+    UFUNCTION(BlueprintPure, Category = "ROP|FunctionLibrary")
+    static UROPActionGroupComponent* GetActionGroupComponent(const AActor* Actor);
+
+    /* Pawn, Controller, PlayerState등의 참조관계에서 InventoryComponent를 찾아서 반환 */
+    UFUNCTION(BlueprintPure, Category = "LOP|FunctionLibrary")
+    static UROPInventoryManagerComponent* GetInventoryManagerComponent(const AActor* Actor);
+
+    /* Pawn, Controller, PlayerState등의 참조관계에서 MoveMontageComponent를 찾아서 반환 */
+    UFUNCTION(BlueprintPure, Category = "ROP|FunctionLibrary")
+    static UROPMoveMontageComponent* GetMoveMontageComponent(const AActor* Actor);
 };

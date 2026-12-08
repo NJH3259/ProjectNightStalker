@@ -36,3 +36,11 @@ enum class ELOPDirection : uint8
     Right,
     Back
 };
+
+/* 감지용 */
+enum class TeamId : uint8
+{
+    Player = 0,
+    Monster,
+    NPC
+};

@@ -9,9 +9,11 @@
 #include <Character/Components/ROPCharacterMovementComponent.h>
 #include <GameFramework/PlayerState.h>
 #include <AbilitySystemComponent.h>
+#include <GlobalDefines/ROPGlobalEnums.h>
+
 
 AROPPlayerCharacter::AROPPlayerCharacter(const FObjectInitializer& ObjectInitializer)
-    :Super(ObjectInitializer)
+    :AROPCharacterBase(ObjectInitializer)
 {
     /* 스프링 암 컴포넌트 생성 및 설정 */
     CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
@@ -69,6 +71,8 @@ AROPPlayerCharacter::AROPPlayerCharacter(const FObjectInitializer& ObjectInitial
     bUseControllerRotationPitch = false;
     bUseControllerRotationYaw = false;
     bUseControllerRotationRoll = false;
+
+    SetGenericTeamId(static_cast<uint8>(TeamId::Player));
 }
 
 UAbilitySystemComponent* AROPPlayerCharacter::GetAbilitySystemComponent() const
@@ -98,10 +102,21 @@ void AROPPlayerCharacter::OnSetPlayerState_Implementation()
     checkf(OwnerASC, TEXT("[%s], Invalid OwnerASC"), LOG_CALLINFO);
 
     CachedAbilitySystemComponent = OwnerASC;
+
+    /* 이동 컴포넌트가 ASC의 이동 관련 태그 변화를 받도록 연결 */
+    if (UROPCharacterMovementComponent* ROPMovementComponent = GetCharacterMovement<UROPCharacterMovementComponent>())
+    {
+        ROPMovementComponent->BindAbilitySystem(OwnerASC);
+    }
 }
 
 void AROPPlayerCharacter::OnResetPlayerState_Implementation()
 {
+    if (UROPCharacterMovementComponent* ROPMovementComponent = GetCharacterMovement<UROPCharacterMovementComponent>())
+    {
+        ROPMovementComponent->UnbindAbilitySystem();
+    }
+
     CachedAbilitySystemComponent.Reset();
 }
 #pragma endregion

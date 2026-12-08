@@ -1,11 +1,11 @@
 // UROPAnimNotifyEditorLibrary::ImportNiagaraNotifiesFromFModel (2026-12-01): original L*NiagaraEffect notifies -> ROP notifies.
 #include "ROPAnimNotifyEditorLibrary.h"
 
-#include "Animation/AnimNotify/ROPAnimNotifyState_CommonTrail.h"
-#include "Animation/AnimNotify/ROPAnimNotifyState_PlayLoopSound.h"
-#include "Animation/AnimNotify/ROPAnimNotifyState_TimedGroundSkillFx.h"
+#include "Animation/AnimNotifyState/ROPAnimNotifyState_CommonTrail.h"
+#include "Animation/AnimNotifyState/ROPAnimNotifyState_PlayLoopSound.h"
+#include "Animation/AnimNotifyState/ROPAnimNotifyState_TimedGroundSkillFx.h"
 #include "Sound/SoundBase.h"
-#include "Animation/AnimNotify/ROPAnimNotifyState_TimedNiagaraEffect.h"
+#include "Animation/AnimNotifyState/ROPAnimNotifyState_TimedNiagaraEffect.h"
 #include "Animation/AnimNotify/ROPAnimNotify_PlayNiagaraEffect.h"
 #include "Animation/AnimNotifies/AnimNotify.h"
 #include "Animation/AnimNotifies/AnimNotifyState.h"

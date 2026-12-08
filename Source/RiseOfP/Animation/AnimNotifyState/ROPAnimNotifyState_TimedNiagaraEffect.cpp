@@ -1,8 +1,7 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 #include "ROPAnimNotifyState_TimedNiagaraEffect.h"
-#include "ROPNiagaraNotifyTypes.h"
-
+#include <Animation/Defines/ROPNiagaraNotifyTypes.h>
 #include <Animation/AnimSequenceBase.h>
 #include <Components/SkeletalMeshComponent.h>
 #include <NiagaraComponent.h>

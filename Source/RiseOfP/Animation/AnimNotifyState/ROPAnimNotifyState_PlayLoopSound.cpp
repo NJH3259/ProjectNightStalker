@@ -1,8 +1,7 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 #include "ROPAnimNotifyState_PlayLoopSound.h"
-#include "ROPNiagaraNotifyTypes.h"
-
+#include <Animation/Defines/ROPNiagaraNotifyTypes.h>
 #include <Components/SkeletalMeshComponent.h>
 #include <Engine/World.h>
 #include <Sound/SoundBase.h>

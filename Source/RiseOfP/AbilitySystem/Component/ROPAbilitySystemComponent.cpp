@@ -95,7 +95,31 @@ void UROPAbilitySystemComponent::OnAbilityInput(const FInputActionValue& InputAc
                     AbilityPrimaryInstance->SetLastActivationInputTag(InputTag);
                 }
 
-                TryActivateAbility(Spec.Handle);
+                if (Ability->ShouldActivateWithInputEvent())
+                {
+                    /* 제거 대기 중인 Ability는 발동하지 않는다.
+                       (TryActivateAbility는 이 검사를 해 주지만 TriggerAbilityFromGameplayEvent는 하지 않는다) */
+                    if (Spec.PendingRemove || Spec.RemoveAfterActivation)
+                    {
+                        continue;
+                    }
+
+                    /* 입력 태그를 이벤트 데이터에 실어 발동한다. 예측 어빌리티면 엔진이 발동 요청과 같은 RPC로
+                       이벤트 데이터를 서버에 보내므로(ServerTryActivateAbilityWithEventData),
+                       서버의 ActivateAbility도 TriggerEventData->EventTag로 발동 입력을 알 수 있다. */
+                    AActor* Avatar = GetAvatarActor();
+
+                    FGameplayEventData EventData;
+                    EventData.EventTag = InputTag;
+                    EventData.Instigator = Avatar;
+                    EventData.Target = Avatar;
+
+                    TriggerAbilityFromGameplayEvent(Spec.Handle, AbilityActorInfo.Get(), InputTag, &EventData, *this);
+                }
+                else
+                {
+                    TryActivateAbility(Spec.Handle);
+                }
             }
         }
     }
@@ -128,3 +152,128 @@ void UROPAbilitySystemComponent::NotifyInputToActiveAbility(FGameplayAbilitySpec
         );
     }
 }
+#pragma region[Ability Client Event]
+
+void UROPAbilitySystemComponent::SendAbilityClientEvent(const FGameplayAbilitySpecHandle& AbilityHandle,
+                                                        const FPredictionKey& ActivationPredictionKey,
+                                                        const FGameplayTag& EventTag,
+                                                        const FInstancedStruct& Payload)
+{
+    if (!AbilityHandle.IsValid() || !EventTag.IsValid())
+    {
+        return;
+    }
+
+    ServerSendAbilityClientEvent(AbilityHandle, ActivationPredictionKey, EventTag, Payload, ScopedPredictionKey);
+}
+
+void UROPAbilitySystemComponent::ServerSendAbilityClientEvent_Implementation(FGameplayAbilitySpecHandle AbilityHandle,
+                                                                             FPredictionKey ActivationPredictionKey,
+                                                                             FGameplayTag EventTag,
+                                                                             const FInstancedStruct& Payload,
+                                                                             FPredictionKey EventPredictionKey)
+{
+    if (!EventTag.IsValid())
+    {
+        return;
+    }
+
+    /* 이 플레이어에게 부여된 어빌리티가 아니면 버린다 */
+    const FGameplayAbilitySpec* Spec = FindAbilitySpecFromHandle(AbilityHandle);
+    if (!Spec)
+    {
+        return;
+    }
+
+    /* 같은 발동(발동 예측 키가 같음)으로 실행 중인 인스턴스를 찾아 전달한다 */
+    const TArray<UGameplayAbility*> AbilityInstances = Spec->GetAbilityInstances();
+    for (UGameplayAbility* Instance : AbilityInstances)
+    {
+        UROPGameplayAbility* Ability = Cast<UROPGameplayAbility>(Instance);
+        if (!Ability || !Ability->IsActive())
+        {
+            continue;
+        }
+
+        if (Ability->GetCurrentActivationInfo().GetActivationPredictionKey() != ActivationPredictionKey)
+        {
+            continue;
+        }
+
+        /* 인스턴스는 있지만 아직 수신 델리게이트를 연결하지 않았다 -> 아래에서 보관 */
+        if (!Ability->IsClientEventBound())
+        {
+            break;
+        }
+
+        /* 클라이언트가 연 예측 구간과 같은 키로 처리한다. 콜백 안에서 서버가 한 작업이 클라이언트의 예측과 짝지어진다 */
+        FScopedPredictionWindow ScopedPrediction(this, EventPredictionKey);
+        Ability->ReceiveClientEvent(EventTag, Payload);
+        return;
+    }
+
+    /* 받을 쪽이 아직 준비되지 않았다. 보관해 두고 어빌리티가 FlushPendingClientEvents를 부를 때 전달한다 */
+    RemoveExpiredPendingAbilityClientEvents();
+
+    if (PendingAbilityClientEvents.Num() >= MaxPendingClientEvents)
+    {
+        ROP_SUBLOG(LogROPAbilitySystem, Warning, TEXT("Pending ability client events are full. The oldest one is dropped."));
+        PendingAbilityClientEvents.RemoveAt(0);
+    }
+
+    FROPPendingAbilityClientEvent& PendingEvent = PendingAbilityClientEvents.AddDefaulted_GetRef();
+    PendingEvent.AbilityHandle = AbilityHandle;
+    PendingEvent.ActivationPredictionKey = ActivationPredictionKey;
+    PendingEvent.EventTag = EventTag;
+    PendingEvent.Payload = Payload;
+    PendingEvent.EventPredictionKey = EventPredictionKey;
+    PendingEvent.ReceivedTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+}
+
+void UROPAbilitySystemComponent::TakePendingAbilityClientEvents(const FGameplayAbilitySpecHandle& AbilityHandle,
+                                                                const FPredictionKey& ActivationPredictionKey,
+                                                                TArray<FROPPendingAbilityClientEvent>& OutEvents)
+{
+    RemoveExpiredPendingAbilityClientEvents();
+
+    /* 받은 순서를 지키며 해당 발동의 이벤트만 옮긴다 */
+    for (int32 Index = 0; Index < PendingAbilityClientEvents.Num(); )
+    {
+        const FROPPendingAbilityClientEvent& PendingEvent = PendingAbilityClientEvents[Index];
+        if (PendingEvent.AbilityHandle == AbilityHandle && PendingEvent.ActivationPredictionKey == ActivationPredictionKey)
+        {
+            OutEvents.Add(PendingEvent);
+            PendingAbilityClientEvents.RemoveAt(Index);
+        }
+        else
+        {
+            ++Index;
+        }
+    }
+}
+
+void UROPAbilitySystemComponent::ClearPendingAbilityClientEvents(const FGameplayAbilitySpecHandle& AbilityHandle,
+                                                                 const FPredictionKey& ActivationPredictionKey)
+{
+    PendingAbilityClientEvents.RemoveAll([&AbilityHandle, &ActivationPredictionKey](const FROPPendingAbilityClientEvent& PendingEvent)
+    {
+        return PendingEvent.AbilityHandle == AbilityHandle && PendingEvent.ActivationPredictionKey == ActivationPredictionKey;
+    });
+}
+
+void UROPAbilitySystemComponent::RemoveExpiredPendingAbilityClientEvents()
+{
+    const UWorld* World = GetWorld();
+    if (!World || PendingAbilityClientEvents.IsEmpty())
+    {
+        return;
+    }
+
+    const double ExpireTime = World->GetTimeSeconds() - PendingClientEventLifetime;
+    PendingAbilityClientEvents.RemoveAll([ExpireTime](const FROPPendingAbilityClientEvent& PendingEvent)
+    {
+        return PendingEvent.ReceivedTime < ExpireTime;
+    });
+}
+
+#pragma endregion

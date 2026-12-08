@@ -17,10 +17,13 @@ public class RiseOfPEditor : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
+			"AIGraph",
+			"AIModule",
 			"AnimGraph",
 			"AnimGraphRuntime",
 			"BlueprintGraph",
 			"AssetRegistry",
+			"BehaviorTreeEditor",
 			"ContentBrowser",
 			"DesktopPlatform",
 			"Foliage",

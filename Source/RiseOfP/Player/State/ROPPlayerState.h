@@ -9,6 +9,8 @@
 #include "ROPPlayerState.generated.h"
 
 class UROPAbilitySystemComponent;
+class UROPInventoryManagerComponent;
+struct FGameplayTag;
 class UROPAbilitySet;
 class UROPAttributeSetCommon;
 class UROPAttributeSetPlayer;
@@ -41,6 +43,9 @@ private:
 #pragma endregion
 
 #pragma region[Member Functions]
+public:
+    UROPInventoryManagerComponent* GetInventoryManagerComponent() const { return InventoryManagerComponent; }
+
 private:
     /* 플레이어 Pawn Possessed 이벤트 처리 함수 */
     UFUNCTION()
@@ -55,6 +60,12 @@ private:
 
     /*초기 Ability 및 GE 적용, Attribute 초기화 */
     void ApplyInitialAbilitySet();
+
+    /* Server - 인벤토리의 슬롯 묶음별 활성 아이템 변경 이벤트 처리 함수 */
+    void OnHandleActiveEquipmentItemChanged(const FGameplayTag& GroupTag, const FPrimaryAssetId& ItemId);
+
+    /* Server - 해당 Pawn의 장비 액터 컴포넌트에 슬롯 묶음의 활성 아이템 적용. ItemId가 비어 있으면 제거 */
+    void ApplyActiveEquipmentToPawn(APawn* TargetPawn, const FGameplayTag& GroupTag, const FPrimaryAssetId& ItemId);
 #pragma endregion
 
 private:
@@ -84,4 +95,8 @@ private:
     /* 플레이어 전용 Attribute (스태미나, 페이블) */
     UPROPERTY(VisibleAnywhere, Category = "AbilitySystem")
     TObjectPtr<UROPAttributeSetPlayer> AttributeSetPlayer;
+
+    /* 인벤토리 (아이템 보유, 장비 슬롯, 활성 무기 슬롯). 캐릭터가 바뀌어도 유지되도록 PlayerState에 둔다 */
+    UPROPERTY(VisibleAnywhere, Category = "Inventory")
+    TObjectPtr<UROPInventoryManagerComponent> InventoryManagerComponent;
 };

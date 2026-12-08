@@ -4,6 +4,7 @@
 
 #include <CoreMinimal.h>
 #include <Character/ROPCharacterBase.h>
+#include <GenericTeamAgentInterface.h>
 #include "ROPPlayerCharacter.generated.h"
 
 /* 전방 선언 */
@@ -15,7 +16,7 @@ class UAbilitySystemComponent;
  * 캐릭터 - 플레이어 베이스 클래스
  */
 UCLASS(Abstract)
-class RISEOFP_API AROPPlayerCharacter : public AROPCharacterBase
+class RISEOFP_API AROPPlayerCharacter : public AROPCharacterBase, public IGenericTeamAgentInterface
 {
 	GENERATED_BODY()
 

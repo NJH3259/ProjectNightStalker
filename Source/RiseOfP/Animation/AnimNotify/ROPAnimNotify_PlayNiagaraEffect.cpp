@@ -1,7 +1,7 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 #include "ROPAnimNotify_PlayNiagaraEffect.h"
-#include "ROPNiagaraNotifyTypes.h"
+#include "Animation/Defines/ROPNiagaraNotifyTypes.h"
 
 #include <Components/SkeletalMeshComponent.h>
 #include <GameFramework/Actor.h>
