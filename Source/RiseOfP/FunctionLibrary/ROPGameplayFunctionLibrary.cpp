@@ -3,10 +3,12 @@
 
 #include "ROPGameplayFunctionLibrary.h"
 #include <Character/ROPCharacterBase.h>
+#include <Character/Player/ROPPlayerCharacter.h>
 #include <Character/Monster/ROPMonsterBase.h>
 #include <Character/Components/ROPCharacterMovementComponent.h>
 #include <Character/Components/ROPEquipmentActorComponent.h>
 #include <Player/State/ROPPlayerState.h>
+#include <Player/Controller/ROPPlayerController.h>
 
 UROPCharacterMovementComponent* UROPGameplayFunctionLibrary::GetCharacterMovementComponent(const AActor* Actor)
 {
@@ -206,6 +208,108 @@ UROPMoveMontageComponent* UROPGameplayFunctionLibrary::GetMoveMontageComponent(c
         if (const AROPMonsterBase* MonsterBase = PlayerState->GetPawn<AROPMonsterBase>())
         {
             return MonsterBase->GetMoveMontageComponent();
+        }
+    }
+
+    return nullptr;
+}
+
+UROPTargetLockComponent* UROPGameplayFunctionLibrary::GetTargetLockComponent(const AActor* Actor)
+{
+    if (!Actor)
+    {
+        return nullptr;
+    }
+
+    // Character/Pawn을 전달한 경우
+    if (const AROPPlayerCharacter* PlayerCharacter = Cast<AROPPlayerCharacter>(Actor))
+    {
+        return PlayerCharacter->GetTargetLockComponent();
+    }
+
+    // Controller를 전달한 경우
+    if (const AController* Controller = Cast<AController>(Actor))
+    {
+        if (const AROPPlayerCharacter* PlayerCharacter = Controller->GetPawn<AROPPlayerCharacter>())
+        {
+            return PlayerCharacter->GetTargetLockComponent();
+        }
+    }
+
+    // PlayerState를 전달한 경우
+    if (const APlayerState* PlayerState = Cast<APlayerState>(Actor))
+    {
+        if (const AROPPlayerCharacter* PlayerCharacter = PlayerState->GetPawn<AROPPlayerCharacter>())
+        {
+            return PlayerCharacter->GetTargetLockComponent();
+        }
+    }
+
+    return nullptr;
+}
+
+UROPMonsterSkillComponent* UROPGameplayFunctionLibrary::GetMonsterSkillComponent(const AActor* Actor)
+{
+    if (!Actor)
+    {
+        return nullptr;
+    }
+
+    // Character/Pawn을 전달한 경우
+    if (const AROPMonsterBase* MonsterBase = Cast<AROPMonsterBase>(Actor))
+    {
+        return MonsterBase->GetMonsterSkillComponent();
+    }
+
+    // Controller를 전달한 경우
+    if (const AController* Controller = Cast<AController>(Actor))
+    {
+        if (const AROPMonsterBase* MonsterBase = Controller->GetPawn<AROPMonsterBase>())
+        {
+            return MonsterBase->GetMonsterSkillComponent();
+        }
+    }
+
+    // PlayerState를 전달한 경우
+    if (const APlayerState* PlayerState = Cast<APlayerState>(Actor))
+    {
+        if (const AROPMonsterBase* MonsterBase = PlayerState->GetPawn<AROPMonsterBase>())
+        {
+            return MonsterBase->GetMonsterSkillComponent();
+        }
+    }
+
+    return nullptr;
+}
+
+UROPInputComponent* UROPGameplayFunctionLibrary::GetInputComponent(const AActor* Actor)
+{
+    if (!Actor)
+    {
+        return nullptr;
+    }
+
+    // Controller를 전달한 경우
+    if (const AROPPlayerController* Controller = Cast<AROPPlayerController>(Actor))
+    {
+        return Controller->GetInputComponent();
+    }
+
+    // Character/Pawn을 전달한 경우
+    if (const AROPCharacterBase* CharacterBase = Cast<AROPCharacterBase>(Actor))
+    {
+        if (const AROPPlayerController* Controller = CharacterBase->GetController<AROPPlayerController>())
+        {
+            return Controller->GetInputComponent();
+        }
+    }
+
+    // PlayerState를 전달한 경우
+    if (const APlayerState* PlayerState = Cast<APlayerState>(Actor))
+    {
+        if (const AROPPlayerController* Controller = Cast<AROPPlayerController>(PlayerState->GetOwningController()))
+        {
+            return Controller->GetInputComponent();
         }
     }
 

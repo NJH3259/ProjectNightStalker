@@ -5,6 +5,8 @@
 #include <CoreMinimal.h>
 #include <Character/ROPCharacterBase.h>
 #include <Data/Stat/ROPMonsterStatData.h>
+#include <Character/Interface/ROPTargetLockInterface.h>
+#include <GenericTeamAgentInterface.h>
 #include "ROPMonsterBase.generated.h"
 
 class UROPAbilitySystemComponent;
@@ -23,6 +25,8 @@ class UROPMonsterSkillComponent;
  */
 UCLASS(Abstract)
 class RISEOFP_API AROPMonsterBase : public AROPCharacterBase
+                                  , public IROPTargetLockInterface
+                                  , public IGenericTeamAgentInterface
 {
 	GENERATED_BODY()
 
@@ -32,11 +36,36 @@ public:
 #pragma region[Interfaces]
 protected:
     virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
+
+public:
+    /* IROPTargetLockInterface : 숨김이 아니고 체력이 남아 있으면 잠글 수 있다 */
+    virtual bool CanBeTargetLocked() const override;
+
+    /* IROPTargetLockInterface : TargetLockSocketName 소켓 위치 + TargetLockLocationOffset (소켓이 없으면 캡슐 기준) */
+    virtual FVector GetTargetLockLocation() const override;
+
+    /* IROPTargetLockInterface : 잠금 위치, 캡슐 중심, 캡슐 위쪽 */
+    virtual void GetTargetLockCheckPoints(TArray<FVector>& OutPoints) const override;
+
+    /* IROPTargetLockInterface : 잠금 마커 위젯 컴포넌트 표시 (잠근 플레이어의 머신에서만 불림) */
+    virtual void SetTargetLockMarkerVisible(bool bVisible) override;
+
+    /**
+     * IGenericTeamAgentInterface : 몬스터 팀. AI 감지가 다른 몬스터를 같은 팀(Friendly)으로 보게 한다.
+     * (폰에 팀이 없으면 Neutral로 판정되고, AI 컨트롤러 BP의 시야 설정이 Neutral도 감지해서 몬스터끼리 대상으로 잡았다)
+     */
+    virtual FGenericTeamId GetGenericTeamId() const override;
 #pragma endregion
 
 #pragma region[Parent Functions Override]
 protected:
     virtual void PostInitializeComponents() override;
+#pragma endregion
+
+#pragma region[Target Lock]
+private:
+    /* 잠금 마커 위젯 클래스 지정 + 잠금 위치(소켓 또는 캡슐)에 붙이기. PostInitializeComponents(게임 월드)에서 호출 */
+    void SetupTargetLockMarker();
 #pragma endregion
 
 #pragma region[AI]
@@ -73,6 +102,37 @@ private:
     /* 몬스터의 기본 스탯 초기화 정보 */
     UPROPERTY(EditDefaultsOnly, Category = "AbilitySystem", meta = (AllowPrivateAccess))
     FROPMonsterStatInitializeData InitialStatData;
+
+private:
+    /* 타겟잠금 대상이 될 수 있는지 (원작 소환물·장식용 몬스터 등은 끈다) */
+    UPROPERTY(EditDefaultsOnly, Category = "TargetLock")
+    bool bCanBeTargetLocked = true;
+
+    /**
+     * 잠금 위치 소켓. 원작은 몬스터 스켈레톤마다 LockOn_Base 소켓(대개 Bip001-Spine1/Spine2 + 앞쪽 오프셋)을 둔다.
+     * 메시에 이 소켓이 없으면 캡슐 중심 + 절반 높이 × TargetLockCapsuleHeightRatio를 쓴다.
+     */
+    UPROPERTY(EditDefaultsOnly, Category = "TargetLock")
+    FName TargetLockSocketName = TEXT("LockOn_Base");
+
+    /* 잠금 위치 추가 오프셋 (월드 축). 원작 몬스터 BP의 MonsterCameraModifier.LockOnLocationOffset에 해당 */
+    UPROPERTY(EditDefaultsOnly, Category = "TargetLock")
+    FVector TargetLockLocationOffset = FVector::ZeroVector;
+
+    /* 소켓이 없을 때 쓰는 높이 (캡슐 중심에서 절반 높이에 곱하는 비율) */
+    UPROPERTY(EditDefaultsOnly, Category = "TargetLock")
+    float TargetLockCapsuleHeightRatio = 0.4f;
+
+    /* 잠금 마커 위젯 블루프린트 (UROPTargetLockMarkerWidget 자식). 몬스터 공용 BP(ROPMonsterCharacterBP)에서 지정한다 */
+    UPROPERTY(EditDefaultsOnly, Category = "TargetLock")
+    TSubclassOf<class UROPTargetLockMarkerWidget> TargetLockMarkerWidgetClass;
+
+    /**
+     * 잠금 마커 (화면 공간 위젯, 기본 숨김). 잠금 위치(소켓 또는 캡슐 기준)에 붙는다.
+     * 띄울 위젯은 TargetLockMarkerWidgetClass(위젯 블루프린트)로 지정한다.
+     */
+    UPROPERTY(VisibleAnywhere, Category = "TargetLock")
+    TObjectPtr<class UWidgetComponent> TargetLockMarkerComponent;
 
 private:
     /* 이동 몽타주 재생·복제 (BT 이동 태스크가 사용) */

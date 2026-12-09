@@ -12,6 +12,11 @@
 #include <Character/Monster/AIController/ROPAIController.h>
 #include <Character/Components/ROPMoveMontageComponent.h>
 #include <Character/Components/ROPMonsterSkillComponent.h>
+#include <Components/CapsuleComponent.h>
+#include <GlobalDefines/ROPGlobalEnums.h>
+#include <Components/WidgetComponent.h>
+#include <UI/Widget/HUD/ROPTargetLockMarkerWidget.h>
+#include <Components/SkeletalMeshComponent.h>
 
 AROPMonsterBase::AROPMonsterBase(const FObjectInitializer& ObjectInitializer)
     :Super(ObjectInitializer)
@@ -31,6 +36,17 @@ AROPMonsterBase::AROPMonsterBase(const FObjectInitializer& ObjectInitializer)
 
     /* 스킬 쿨타임 (서버) */
     MonsterSkillComponent = CreateDefaultSubobject<UROPMonsterSkillComponent>(TEXT("MonsterSkillComponent"));
+
+    /* 타겟잠금 마커 (잠근 플레이어 화면에만 보임, 기본 숨김). 붙는 위치는 PostInitializeComponents에서 소켓 유무로 정한다 */
+    TargetLockMarkerComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("TargetLockMarker"));
+    TargetLockMarkerComponent->SetupAttachment(GetMesh(), TargetLockSocketName);
+    TargetLockMarkerComponent->SetWidgetSpace(EWidgetSpace::Screen);
+    TargetLockMarkerComponent->SetDrawSize(FVector2D(72.f, 72.f));
+    TargetLockMarkerComponent->SetPivot(FVector2D(0.5f, 0.5f));
+    TargetLockMarkerComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    TargetLockMarkerComponent->SetGenerateOverlapEvents(false);
+    TargetLockMarkerComponent->SetCanEverAffectNavigation(false);
+    TargetLockMarkerComponent->SetHiddenInGame(true);
 
     /* 컨트롤러 Yaw Rotaiton Off */
     bUseControllerRotationYaw = false;
@@ -59,6 +75,64 @@ UAbilitySystemComponent* AROPMonsterBase::GetAbilitySystemComponent() const
 {
     return AbilitySystemComponent;
 }
+
+FGenericTeamId AROPMonsterBase::GetGenericTeamId() const
+{
+    return FGenericTeamId(static_cast<uint8>(TeamId::Monster));
+}
+
+bool AROPMonsterBase::CanBeTargetLocked() const
+{
+    if (!bCanBeTargetLocked || IsHidden())
+    {
+        return false;
+    }
+
+    /* 체력 정보가 아직 없으면(초기화 전) 잠글 수 있는 것으로 본다. 사망 처리가 생기면 사망 상태도 확인할 것 */
+    return GetMaxHealth() <= 0.f || GetHealth() > 0.f;
+}
+
+FVector AROPMonsterBase::GetTargetLockLocation() const
+{
+    const USkeletalMeshComponent* MeshComp = GetMesh();
+    if (MeshComp && !TargetLockSocketName.IsNone() && MeshComp->DoesSocketExist(TargetLockSocketName))
+    {
+        return MeshComp->GetSocketLocation(TargetLockSocketName) + TargetLockLocationOffset;
+    }
+
+    const UCapsuleComponent* CapsuleComp = GetCapsuleComponent();
+    const float HalfHeight = CapsuleComp ? CapsuleComp->GetScaledCapsuleHalfHeight() : 0.f;
+    return GetActorLocation() + FVector(0.f, 0.f, HalfHeight * TargetLockCapsuleHeightRatio) + TargetLockLocationOffset;
+}
+
+void AROPMonsterBase::SetTargetLockMarkerVisible(bool bVisible)
+{
+    if (nullptr == TargetLockMarkerComponent)
+    {
+        return;
+    }
+
+    TargetLockMarkerComponent->SetHiddenInGame(!bVisible);
+
+    if (bVisible)
+    {
+        if (UROPTargetLockMarkerWidget* Marker = Cast<UROPTargetLockMarkerWidget>(TargetLockMarkerComponent->GetUserWidgetObject()))
+        {
+            Marker->PlayLockOnIntro();
+        }
+    }
+}
+
+void AROPMonsterBase::GetTargetLockCheckPoints(TArray<FVector>& OutPoints) const
+{
+    OutPoints.Add(GetTargetLockLocation());
+
+    /* 몸 일부만 보여도 잠글 수 있게 캡슐 중심과 위쪽도 본다 */
+    const UCapsuleComponent* CapsuleComp = GetCapsuleComponent();
+    const float HalfHeight = CapsuleComp ? CapsuleComp->GetScaledCapsuleHalfHeight() : 0.f;
+    OutPoints.Add(GetActorLocation());
+    OutPoints.Add(GetActorLocation() + FVector(0.f, 0.f, HalfHeight * 0.8f));
+}
 #pragma endregion
 
 #pragma region[Parent Functions Override]
@@ -67,17 +141,53 @@ void AROPMonsterBase::PostInitializeComponents()
     Super::PostInitializeComponents();
 
     //에디터가 아닌 실제 인게임에서만 호출되는 로직 실행
-    if (GetWorld() && GetWorld()->IsGameWorld() && AbilitySystemComponent)
+    if (GetWorld() && GetWorld()->IsGameWorld())
     {
-        /* Owner = Avatar = 몬스터 자신 */
-        AbilitySystemComponent->InitAbilityActorInfo(this, this);
-
-        if (HasAuthority() && !bGrantedInitialAbilitySet)
+        if (AbilitySystemComponent)
         {
-            GiveInitialAbilitySet();
-            bGrantedInitialAbilitySet = true;
+            /* Owner = Avatar = 몬스터 자신 */
+            AbilitySystemComponent->InitAbilityActorInfo(this, this);
+
+            if (HasAuthority() && !bGrantedInitialAbilitySet)
+            {
+                GiveInitialAbilitySet();
+                bGrantedInitialAbilitySet = true;
+            }
         }
+
+        SetupTargetLockMarker();
     }
+}
+#pragma endregion
+
+#pragma region[Target Lock]
+void AROPMonsterBase::SetupTargetLockMarker()
+{
+    if (nullptr == TargetLockMarkerComponent)
+    {
+        return;
+    }
+
+    /* 마커 모양은 위젯 블루프린트에서 만든다 (지정이 없으면 마커 없음).
+       위젯 컴포넌트는 BeginPlay에서 위젯을 만들므로 그 전에 클래스를 지정한다 */
+    if (TargetLockMarkerWidgetClass)
+    {
+        TargetLockMarkerComponent->SetWidgetClass(TargetLockMarkerWidgetClass);
+    }
+
+    /* 붙는 곳 : 메시에 잠금 소켓이 있으면 소켓, 없으면 캡슐. 높이는 GetTargetLockLocation()과 같게 맞춘다
+       (메시·소켓 이름은 BP에서 정해지므로 생성자에서는 알 수 없다) */
+    USkeletalMeshComponent* MeshComp = GetMesh();
+    if (MeshComp && !TargetLockSocketName.IsNone() && MeshComp->DoesSocketExist(TargetLockSocketName))
+    {
+        TargetLockMarkerComponent->AttachToComponent(MeshComp, FAttachmentTransformRules::SnapToTargetNotIncludingScale, TargetLockSocketName);
+    }
+    else if (UCapsuleComponent* CapsuleComp = GetCapsuleComponent())
+    {
+        TargetLockMarkerComponent->AttachToComponent(CapsuleComp, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+    }
+
+    TargetLockMarkerComponent->SetWorldLocation(GetTargetLockLocation());
 }
 #pragma endregion
 

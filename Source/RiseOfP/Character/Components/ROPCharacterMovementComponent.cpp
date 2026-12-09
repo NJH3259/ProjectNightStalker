@@ -3,14 +3,29 @@
 
 #include "ROPCharacterMovementComponent.h"
 #include <GameFramework/Character.h>
+#include <Animation/AnimMontage.h>
 #include <AbilitySystemInterface.h>
 #include <AbilitySystemComponent.h>
 #include <GlobalDefines/ROPGameplayTags.h>
 #include <GlobalDefines/ROPLogDefines.h>
 #include <Net/UnrealNetwork.h>
+#include <Character/Components/ROPTargetLockComponent.h>
+#include <FunctionLibrary/ROPGameplayFunctionLibrary.h>
+#include <AbilitySystem/Defines/ROPComboNetDebug.h>
+
+/* 1 = 서버가 원격 플레이어의 캐릭터 방향을 클라이언트가 보낸 값으로 맞춘다 (OnMoveAutonomous_FacingUpdate). 0 = 끔 (비교 시험용) */
+static TAutoConsoleVariable<int32> CVarROPNetClientFacing(
+    TEXT("ROP.Net.ClientFacing"), 1,
+    TEXT("1 = server uses the client's facing (yaw) sent with each move for remote players, 0 = server computes facing itself"));
 
 float UROPCharacterMovementComponent::GetMaxSpeed() const
 {
+    /* 행동 불능(기절·사망) : 걸어서 움직이지 않는다 (몽타주 루트 모션은 별도로 적용된다) */
+    if (IsIncapacitated() || IsImmobile())
+    {
+        return 0.f;
+    }
+
     switch (MovementMode)
 	{
 	case MOVE_Walking:
@@ -77,7 +92,23 @@ bool UROPCharacterMovementComponent::ClientUpdatePositionAfterServerUpdate()
     const EROPMovementInputFlags InputFlagsBeforeReplay = MovementInputFlags;
     const EROPMovementStateFlags StateFlagsBeforeReplay = MovementStateFlags;
 
+    /* 임시 측정용 (ROP.Debug.ComboNet) : 재실행 전후의 위치 / 방향 */
+    const FNetworkPredictionData_Client_Character* DebugClientData = HasPredictionData_Client() ? GetPredictionData_Client_Character() : nullptr;
+    const bool bDebugReplay = DebugClientData && DebugClientData->bUpdatePosition && UpdatedComponent && ROPComboNetDebug::IsEnabled();
+    const FVector DebugLocBefore = bDebugReplay ? UpdatedComponent->GetComponentLocation() : FVector::ZeroVector;
+    const float DebugYawBefore = bDebugReplay ? UpdatedComponent->GetComponentRotation().Yaw : 0.f;
+    const int32 DebugNumMoves = bDebugReplay ? DebugClientData->SavedMoves.Num() : 0;
+    const float DebugFirstTime = (bDebugReplay && DebugNumMoves > 0) ? DebugClientData->SavedMoves[0]->TimeStamp : -1.f;
+
     const bool Result = Super::ClientUpdatePositionAfterServerUpdate();
+
+    if (bDebugReplay)
+    {
+        const FVector LocAfter = UpdatedComponent->GetComponentLocation();
+        UE_LOG(LogROPAbility, Log, TEXT("ComboNet %s | Replay moves=%d from=%.3f start=(%.0f,%.0f) yaw=%.1f -> end=(%.0f,%.0f) yaw=%.1f moved=%.1f"),
+            *ROPComboNetDebug::Describe(CharacterOwner), DebugNumMoves, DebugFirstTime, DebugLocBefore.X, DebugLocBefore.Y, DebugYawBefore,
+            LocAfter.X, LocAfter.Y, UpdatedComponent->GetComponentRotation().Yaw, FVector::Dist2D(DebugLocBefore, LocAfter));
+    }
 
     /* SavedMove실행 직후 이전 이동 입력/상태 플래그 복원 */
     MovementInputFlags = InputFlagsBeforeReplay;
@@ -114,9 +145,37 @@ void UROPCharacterMovementComponent::MoveAutonomous(float ClientTimeStamp,
     {
         /* 이동입력 플래그 갱신 */
         OnMoveAutonomous_MovementInputUpdate(*CurrentCustomNetworkMoveData);
+
+        /* 캐릭터 방향을 클라이언트의 이동 시작 방향으로 (서버가 원격 플레이어의 이동을 처리할 때만) */
+        OnMoveAutonomous_FacingUpdate(*CurrentCustomNetworkMoveData);
     }
 
     Super::MoveAutonomous(ClientTimeStamp, DeltaTime, CompressedFlags, NewAccel);
+}
+
+void UROPCharacterMovementComponent::ClientAdjustRootMotionPosition_Implementation(float TimeStamp, float ServerMontageTrackPosition, FVector ServerLoc, FVector_NetQuantizeNormal ServerRotation, float ServerVelZ, FMovementBaseInterfaceData* ServerMovementBaseInterfaceData, FName ServerBoneName, bool bHasBase, bool bBaseRelativePosition, uint8 ServerMovementMode)
+{
+    if (!HasValidData() || !IsActive())
+    {
+        return;
+    }
+
+    /* 엔진 처리에서 "몽타주 위치를 서버 값으로 맞추고 루트 모션을 다시 계산"하는 부분만 뺀 것 (위치 + 회전 보정).
+       재실행은 저장된 이동에 들어 있는 루트 모션(그 이동 때 클라이언트가 뽑아 둔 값)으로 한다. 이유는 헤더 설명 참고 */
+    ClientAdjustPosition_Implementation(TimeStamp, ServerLoc, ServerVelZ * -GetGravityDirection(), ServerMovementBaseInterfaceData, ServerBoneName, bHasBase, bBaseRelativePosition, ServerMovementMode);
+
+    FNetworkPredictionData_Client_Character* ClientData = GetPredictionData_Client_Character();
+    check(ClientData);
+
+    /* 받아들여지지 않은(이미 지난) 보정이면 여기서 끝 */
+    if (!ClientData->LastAckedMove.IsValid() || ClientData->LastAckedMove->TimeStamp != TimeStamp)
+    {
+        return;
+    }
+
+    /* 루트 모션 재실행은 폰의 회전을 기준으로 하므로 회전도 서버 값으로 맞춘다 (엔진과 같음) */
+    const FRotator DecompressedRot(ServerRotation.X * 180.f, ServerRotation.Y * 180.f, ServerRotation.Z * 180.f);
+    CharacterOwner->SetActorRotation(DecompressedRot);
 }
 
 void UROPCharacterMovementComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -147,6 +206,12 @@ void UROPCharacterMovementComponent::BindAbilitySystem(UAbilitySystemComponent* 
     MovementInputTagBindings.Add({ ROPGameplayTags::State_Guard_InputPress, EROPMovementInputFlags::Guard });
     MovementInputTagBindings.Add({ ROPGameplayTags::State_Action, EROPMovementInputFlags::Action });
     MovementInputTagBindings.Add({ ROPGameplayTags::State_UseAbility, EROPMovementInputFlags::UseAbility });
+    MovementInputTagBindings.Add({ ROPGameplayTags::State_TargetLock, EROPMovementInputFlags::Focus });
+    /* 행동 불능 : 두 태그가 같은 플래그를 켠다 (OnMovementInputTagChanged가 둘 중 하나라도 있으면 켜 둔다) */
+    MovementInputTagBindings.Add({ ROPGameplayTags::State_Downed, EROPMovementInputFlags::Incapacitated });
+    MovementInputTagBindings.Add({ ROPGameplayTags::State_Dead, EROPMovementInputFlags::Incapacitated });
+    /* 이동 정지 (상호작용 어빌리티 등이 붙인다) */
+    MovementInputTagBindings.Add({ ROPGameplayTags::State_Movement_Immobile, EROPMovementInputFlags::Immobile });
 
     for (FMovementInputTagBinding& Binding : MovementInputTagBindings)
     {
@@ -154,10 +219,33 @@ void UROPCharacterMovementComponent::BindAbilitySystem(UAbilitySystemComponent* 
         Binding.EventHandle = InAbilitySystemComponent
             ->RegisterGameplayTagEvent(Binding.Tag, EGameplayTagEventType::NewOrRemoved)
             .AddUObject(this, &ThisClass::OnMovementInputTagChanged);
-
-        /* 이벤트는 변화가 있을 때만 오므로, 연결 시점의 상태를 한 번 반영한다 */
-        SetMovementInputFlag(Binding.InputFlag, InAbilitySystemComponent->HasMatchingGameplayTag(Binding.Tag));
     }
+
+    /* 이벤트는 변화가 있을 때만 오므로, 연결 시점의 상태를 한 번 반영한다
+       (같은 플래그를 켜는 태그가 여럿일 수 있으므로 등록을 마친 뒤 플래그별로 계산한다) */
+    for (const FMovementInputTagBinding& Binding : MovementInputTagBindings)
+    {
+        SetMovementInputFlag(Binding.InputFlag, HasAnyTagForInputFlag(Binding.InputFlag));
+    }
+}
+
+bool UROPCharacterMovementComponent::HasAnyTagForInputFlag(EROPMovementInputFlags InputFlag) const
+{
+    const UAbilitySystemComponent* ASC = BoundAbilitySystemComponent.Get();
+    if (!ASC)
+    {
+        return false;
+    }
+
+    for (const FMovementInputTagBinding& Binding : MovementInputTagBindings)
+    {
+        if (Binding.InputFlag == InputFlag && ASC->HasMatchingGameplayTag(Binding.Tag))
+        {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 void UROPCharacterMovementComponent::UnbindAbilitySystem()
@@ -205,9 +293,42 @@ bool UROPCharacterMovementComponent::IsUsingAbility() const
     return EnumHasAnyFlags(MovementStateFlags, EROPMovementStateFlags::UseAbility);
 }
 
+bool UROPCharacterMovementComponent::IsIncapacitated() const
+{
+    return EnumHasAnyFlags(MovementStateFlags, EROPMovementStateFlags::Incapacitated);
+}
+
+bool UROPCharacterMovementComponent::IsImmobile() const
+{
+    return EnumHasAnyFlags(MovementStateFlags, EROPMovementStateFlags::Immobile);
+}
+
 void UROPCharacterMovementComponent::OnMoveAutonomous_MovementInputUpdate(const FROPCharacterNetworkMoveData& InNetworkMoveData)
 {
     MovementInputFlags = InNetworkMoveData.MovementInputFlags;
+}
+
+void UROPCharacterMovementComponent::OnMoveAutonomous_FacingUpdate(const FROPCharacterNetworkMoveData& InNetworkMoveData)
+{
+    /* 서버가 원격 플레이어의 이동을 처리할 때만. (클라이언트의 재실행에서는 하지 않는다) */
+    if (!CharacterOwner || !UpdatedComponent || !CharacterOwner->HasAuthority() || CharacterOwner->bClientUpdating)
+    {
+        return;
+    }
+
+    if (CVarROPNetClientFacing.GetValueOnGameThread() == 0)
+    {
+        return;
+    }
+
+    FRotator Rotation = UpdatedComponent->GetComponentRotation();
+    if (FMath::IsNearlyZero(FRotator::NormalizeAxis(Rotation.Yaw - InNetworkMoveData.StartYaw), 0.01f))
+    {
+        return;
+    }
+
+    Rotation.Yaw = InNetworkMoveData.StartYaw;
+    MoveUpdatedComponent(FVector::ZeroVector, Rotation, false);
 }
 
 void UROPCharacterMovementComponent::OnPostUpdateMoveStateFlags()
@@ -288,11 +409,31 @@ EROPMovementStateFlags UROPCharacterMovementComponent::ResolveMovementStateFlags
 {
     EROPMovementStateFlags NewStateFlags = EROPMovementStateFlags::None;
 
+    const bool bIsAuthority = (ROLE_Authority == GetOwnerRole());
+
+    /* Incapacitated(기절·사망) : Action과 같은 방식. 입력 플래그를 따르되 서버는 자신의 태그로도 검사한다.
+       이 상태면 질주·가드·포커스 상태가 모두 꺼진다 */
+    const bool bIncapacitatedInput = EnumHasAnyFlags(MovementInputFlags, EROPMovementInputFlags::Incapacitated);
+    const bool bIncapacitatedForcedByServer = bIsAuthority
+        && (HasOwnerGameplayTag(ROPGameplayTags::State_Downed) || HasOwnerGameplayTag(ROPGameplayTags::State_Dead));
+    const bool bIncapacitated = bIncapacitatedInput || bIncapacitatedForcedByServer;
+    if (bIncapacitated)
+    {
+        NewStateFlags |= EROPMovementStateFlags::Incapacitated;
+    }
+
+    /* Immobile(이동 정지, 상호작용 등) : 같은 방식. 질주·가드는 함께 붙는 State.Action이 끈다 */
+    const bool bImmobileInput = EnumHasAnyFlags(MovementInputFlags, EROPMovementInputFlags::Immobile);
+    const bool bImmobileForcedByServer = bIsAuthority && HasOwnerGameplayTag(ROPGameplayTags::State_Movement_Immobile);
+    if (bImmobileInput || bImmobileForcedByServer)
+    {
+        NewStateFlags |= EROPMovementStateFlags::Immobile;
+    }
+
     /* Action : 조작 중인 클라이언트가 보낸 입력 플래그를 따른다.
        서버는 자신의 ASC 태그로도 검사해서, 클라이언트가 플래그를 빼고 보내도 느린 속도로 계산한다.
        (AI가 조작하는 몬스터는 입력 플래그가 없으므로 이 서버 검사만으로 적용된다) */
     const bool bActionInput = EnumHasAnyFlags(MovementInputFlags, EROPMovementInputFlags::Action);
-    const bool bIsAuthority = (ROLE_Authority == GetOwnerRole());
     const bool bActionForcedByServer = bIsAuthority && HasOwnerGameplayTag(ROPGameplayTags::State_Action);
     const bool bAction = bActionInput || bActionForcedByServer;
     if (bAction)
@@ -314,7 +455,7 @@ EROPMovementStateFlags UROPCharacterMovementComponent::ResolveMovementStateFlags
        행동 중이거나 전신 어빌리티 실행 중에는 가드 이동 상태가 되지 않는다. */
     const bool bGuardInput = EnumHasAnyFlags(MovementInputFlags, EROPMovementInputFlags::Guard);
     const bool bGuardForcedByServer = bIsAuthority && HasOwnerGameplayTag(ROPGameplayTags::State_Guard_InputPress);
-    const bool bGuard = (bGuardInput || bGuardForcedByServer) && !bAction && !bUseAbility;
+    const bool bGuard = (bGuardInput || bGuardForcedByServer) && !bAction && !bUseAbility && !bIncapacitated;
     if (bGuard)
     {
         NewStateFlags |= EROPMovementStateFlags::Guard;
@@ -323,12 +464,16 @@ EROPMovementStateFlags UROPCharacterMovementComponent::ResolveMovementStateFlags
     /* Sprint : 입력이 켜져 있고, 행동/전신 어빌리티/가드 중이 아니고, 질주 차단 태그가 없을 때만 실제 질주 상태가 된다.
        행동/전신 어빌리티/가드 중에는 질주 상태 자체가 꺼지므로 스태미나 소모 등 질주에 딸린 처리도 함께 멈춘다.
        질주 어빌리티는 끝나지 않으므로, 질주 키를 누른 채 가드를 풀면 바로 질주로 돌아간다. */
-    if (EnumHasAnyFlags(MovementInputFlags, EROPMovementInputFlags::Sprint) && !bAction && !bUseAbility && !bGuard && !IsSprintBlocked())
+    const bool bSprint = EnumHasAnyFlags(MovementInputFlags, EROPMovementInputFlags::Sprint) && !bAction && !bUseAbility && !bGuard && !bIncapacitated && !IsSprintBlocked();
+    if (bSprint)
     {
         NewStateFlags |= EROPMovementStateFlags::Sprint;
     }
 
-    if (EnumHasAnyFlags(MovementInputFlags, EROPMovementInputFlags::Focus))
+    /* Focus(타겟잠금) : 입력 플래그가 켜져 있고, 이 머신의 타겟잠금 컴포넌트에 대상이 있을 때만.
+       (조작 중인 머신 = 자기가 고른 대상, 서버 = 검증해 받은 대상) 질주 중에는 이동 방향으로 달린다. */
+    FVector TargetLockLocation;
+    if (EnumHasAnyFlags(MovementInputFlags, EROPMovementInputFlags::Focus) && !bSprint && !bIncapacitated && GetTargetLockLocation(TargetLockLocation))
     {
         NewStateFlags |= EROPMovementStateFlags::Focus;
     }
@@ -344,6 +489,49 @@ bool UROPCharacterMovementComponent::HasOwnerGameplayTag(const FGameplayTag& Tag
     return ASC && ASC->HasMatchingGameplayTag(Tag);
 }
 
+bool UROPCharacterMovementComponent::GetTargetLockLocation(FVector& OutLocation) const
+{
+    if (!bSearchedTargetLockComponent && CharacterOwner)
+    {
+        CachedTargetLockComponent = UROPGameplayFunctionLibrary::GetTargetLockComponent(CharacterOwner);
+        bSearchedTargetLockComponent = true;
+    }
+
+    const UROPTargetLockComponent* TargetLockComponent = CachedTargetLockComponent.Get();
+    return TargetLockComponent && TargetLockComponent->GetLockedTargetLocation(OutLocation);
+}
+
+FRotator UROPCharacterMovementComponent::ComputeOrientToMovementRotation(const FRotator& CurrentRotation, float DeltaTime, FRotator& DeltaRotation) const
+{
+    if (EnumHasAnyFlags(MovementStateFlags, EROPMovementStateFlags::Focus) && UpdatedComponent)
+    {
+        FVector TargetLocation;
+        if (GetTargetLockLocation(TargetLocation))
+        {
+            const FVector ToTarget = (TargetLocation - UpdatedComponent->GetComponentLocation()).GetSafeNormal2D();
+            if (!ToTarget.IsNearlyZero())
+            {
+                /* 목표 회전만 돌려준다. 엔진(PhysicsRotation)이 RotationRate만큼씩 돌린다 */
+                return FRotator(0.f, ToTarget.Rotation().Yaw, 0.f);
+            }
+        }
+    }
+
+    return Super::ComputeOrientToMovementRotation(CurrentRotation, DeltaTime, DeltaRotation);
+}
+
+void UROPCharacterMovementComponent::PhysicsRotation(float DeltaTime)
+{
+    /* 행동 불능(기절·사망)·이동 정지(상호작용 등) : 컨트롤러 방향·이동 방향·잠금 대상 어느 쪽으로도 돌지 않는다.
+       (몽타주 루트 모션의 회전은 여기가 아니라 루트 모션 처리에서 적용된다) */
+    if (IsIncapacitated() || IsImmobile())
+    {
+        return;
+    }
+
+    Super::PhysicsRotation(DeltaTime);
+}
+
 void UROPCharacterMovementComponent::OnMovementInputTagChanged(const FGameplayTag Tag, int32 NewCount)
 {
     /* Tag는 등록한 태그 그대로 온다. (하위 태그가 붙어도 등록한 상위 태그로 호출된다) */
@@ -351,7 +539,8 @@ void UROPCharacterMovementComponent::OnMovementInputTagChanged(const FGameplayTa
     {
         if (Binding.Tag == Tag)
         {
-            SetMovementInputFlag(Binding.InputFlag, NewCount > 0);
+            /* 같은 플래그를 켜는 다른 태그가 남아 있으면 켜 둔다 (예 : 기절 → 사망으로 넘어갈 때 State.Downed가 빠져도 State.Dead) */
+            SetMovementInputFlag(Binding.InputFlag, NewCount > 0 || HasAnyTagForInputFlag(Binding.InputFlag));
             return;
         }
     }
@@ -378,4 +567,98 @@ bool UROPCharacterMovementComponent::IsSprintBlocked() const
 
     /* 부모 태그로 검사하므로 State.Sprint.Block.Exhausted 등 하위 태그가 하나라도 있으면 차단 */
     return ASC && ASC->HasMatchingGameplayTag(ROPGameplayTags::State_Sprint_Block);
+}
+
+void UROPCharacterMovementComponent::OnClientCorrectionReceived(FNetworkPredictionData_Client_Character& ClientData, float TimeStamp, FVector NewLocation, FVector NewVelocity, FMovementBaseInterfaceData* NewMovementBaseInterfaceData, FName NewBaseBoneName, bool bHasBase, bool bBaseRelativePosition, uint8 ServerMovementMode, FVector ServerGravityDirection)
+{
+    /* 임시 측정용 (ROP.Debug.ComboNet) */
+    if (UpdatedComponent && ROPComboNetDebug::IsEnabled())
+    {
+        const FVector ClientLoc = UpdatedComponent->GetComponentLocation();
+        const FSavedMove_Character* AckedMove = ClientData.LastAckedMove.Get();
+
+        UE_LOG(LogROPAbility, Log, TEXT("ComboNet %s | Correction ackT=%.3f serverLoc=(%.0f,%.0f) ackedClientLoc=(%.0f,%.0f) ackedYaw=%.1f ackedMontage=%s ackedPos=%.3f | now loc=(%.0f,%.0f) yaw=%.1f"),
+            *ROPComboNetDebug::Describe(CharacterOwner), TimeStamp, NewLocation.X, NewLocation.Y,
+            AckedMove ? AckedMove->SavedLocation.X : 0.f, AckedMove ? AckedMove->SavedLocation.Y : 0.f,
+            AckedMove ? AckedMove->SavedRotation.Yaw : 0.f,
+            AckedMove ? *GetNameSafe(AckedMove->RootMotionMontage.Get()) : TEXT("?"),
+            AckedMove ? AckedMove->RootMotionTrackPosition : -1.f,
+            ClientLoc.X, ClientLoc.Y, UpdatedComponent->GetComponentRotation().Yaw);
+    }
+
+    Super::OnClientCorrectionReceived(ClientData, TimeStamp, NewLocation, NewVelocity, NewMovementBaseInterfaceData, NewBaseBoneName, bHasBase, bBaseRelativePosition, ServerMovementMode, ServerGravityDirection);
+}
+
+/* 1 = 공격 중 한도 안에서 클라이언트 위치를 받아들인다 (AttackClientPositionTolerance). 0 = 끔 (비교 시험용) */
+static TAutoConsoleVariable<int32> CVarROPNetAttackClientPosition(
+    TEXT("ROP.Net.AttackClientPosition"), 1,
+    TEXT("1 = while attacking, the server accepts the client's position within a tolerance and budget, 0 = always correct"));
+
+bool UROPCharacterMovementComponent::ServerExceedsAllowablePositionError(float ClientTimeStamp, float DeltaTime, const FVector& Accel, const FVector& ClientWorldLocation, const FVector& RelativeClientLocation, FMovementBaseInterfaceData* ClientMovementBaseInterfaceData, FName ClientBaseBoneName, uint8 ClientMovementMode)
+{
+    PendingAcceptedClientError = -1.f;
+
+    /* 누적은 시간이 지나면 줄어든다 */
+    AttackClientPositionAccumulated = FMath::Max(0.f, AttackClientPositionAccumulated - AttackClientPositionBudgetRecoverRate * DeltaTime);
+
+    const bool bExceeds = Super::ServerExceedsAllowablePositionError(ClientTimeStamp, DeltaTime, Accel, ClientWorldLocation, RelativeClientLocation, ClientMovementBaseInterfaceData, ClientBaseBoneName, ClientMovementMode);
+    if (!bExceeds)
+    {
+        return false;
+    }
+
+    /* 공격 중이 아니거나 기능이 꺼져 있으면 평소대로 */
+    if (AttackClientPositionTolerance <= 0.f || CVarROPNetAttackClientPosition.GetValueOnGameThread() == 0 || !UpdatedComponent)
+    {
+        return true;
+    }
+
+    if (!HasOwnerGameplayTag(ROPGameplayTags::State_UseAbility_Attack))
+    {
+        return true;
+    }
+
+    /* 이동 모드가 다른 것(낙하 등)은 위치 차이가 아니므로 평소대로 보정한다 */
+    if (PackNetworkMovementMode() != ClientMovementMode)
+    {
+        return true;
+    }
+
+    /* 한 번 허용 거리와 누적 상한 안일 때만 받아들인다 */
+    const float Error = FVector::Dist(UpdatedComponent->GetComponentLocation(), ClientWorldLocation);
+    if (Error > AttackClientPositionTolerance || AttackClientPositionAccumulated + Error > AttackClientPositionBudget)
+    {
+        if (ROPComboNetDebug::IsEnabled())
+        {
+            UE_LOG(LogROPAbility, Log, TEXT("ComboNet %s | AttackLeniency REFUSED error=%.1f accumulated=%.1f"),
+                *ROPComboNetDebug::Describe(CharacterOwner), Error, AttackClientPositionAccumulated);
+        }
+
+        return true;
+    }
+
+    /* 오류로 보지 않는다. 이어서 호출되는 ServerShouldUseAuthoritativePosition에서 클라이언트 위치를 채택한다 */
+    PendingAcceptedClientError = Error;
+    bNetworkLargeClientCorrection = false;
+
+    return false;
+}
+
+bool UROPCharacterMovementComponent::ServerShouldUseAuthoritativePosition(float ClientTimeStamp, float DeltaTime, const FVector& Accel, const FVector& ClientWorldLocation, const FVector& RelativeClientLocation, FMovementBaseInterfaceData* ClientMovementBaseInterfaceData, FName ClientBaseBoneName, uint8 ClientMovementMode)
+{
+    if (PendingAcceptedClientError >= 0.f)
+    {
+        AttackClientPositionAccumulated += PendingAcceptedClientError;
+
+        if (ROPComboNetDebug::IsEnabled())
+        {
+            UE_LOG(LogROPAbility, Log, TEXT("ComboNet %s | AttackLeniency accepted error=%.1f accumulated=%.1f"),
+                *ROPComboNetDebug::Describe(CharacterOwner), PendingAcceptedClientError, AttackClientPositionAccumulated);
+        }
+
+        PendingAcceptedClientError = -1.f;
+        return true;
+    }
+
+    return Super::ServerShouldUseAuthoritativePosition(ClientTimeStamp, DeltaTime, Accel, ClientWorldLocation, RelativeClientLocation, ClientMovementBaseInterfaceData, ClientBaseBoneName, ClientMovementMode);
 }

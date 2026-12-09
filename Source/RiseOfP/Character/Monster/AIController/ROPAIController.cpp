@@ -21,7 +21,6 @@ AROPAIController::AROPAIController()
     UAISenseConfig_Sight* SightConfig = CreateDefaultSubobject<UAISenseConfig_Sight>(TEXT("SightConfig"));
     checkf(SightConfig, TEXT("[%s] SightConfig is nullptr."), LOG_CALLINFO);
 
-    // 기본 팀 필터가 Enemies만 감지하도록 되어있었다는데 무슨얘기인지?
     SightConfig->DetectionByAffiliation.bDetectNeutrals = true;
     PerceptionComp->ConfigureSense(*SightConfig);
     PerceptionComp->SetDominantSense(SightConfig->GetSenseImplementation());

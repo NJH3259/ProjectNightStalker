@@ -11,6 +11,7 @@
 class USpringArmComponent;
 class UCameraComponent;
 class UAbilitySystemComponent;
+class UROPTargetLockComponent;
 
 /**
  * 캐릭터 - 플레이어 베이스 클래스
@@ -26,6 +27,11 @@ public:
 #pragma region[Interfaces]
 private:
     virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
+
+public:
+    /* IGenericTeamAgentInterface : 플레이어 팀 (기본 구현은 값을 저장하지 않아 팀이 없었다) */
+    virtual void SetGenericTeamId(const FGenericTeamId& InTeamID) override { GenericTeamId = InTeamID; }
+    virtual FGenericTeamId GetGenericTeamId() const override { return GenericTeamId; }
 #pragma endregion
 
 #pragma region[Parent Functions Override]
@@ -41,10 +47,18 @@ protected:
 
     UFUNCTION(BlueprintNativeEvent)
     void OnResetPlayerState();
+
+public:
+    /* 타겟잠금 컴포넌트 반환 */
+    UFUNCTION(BlueprintPure, Category = "Character|Component|TargetLock")
+    UROPTargetLockComponent* GetTargetLockComponent() const { return TargetLockComponent; }
 #pragma endregion
 
 private:
     TWeakObjectPtr<UAbilitySystemComponent> CachedAbilitySystemComponent;
+
+    /* 팀 (생성자에서 TeamId::Player) */
+    FGenericTeamId GenericTeamId = FGenericTeamId::NoTeam;
 	
 private:
     /* 카메라 컴포넌트 조작 SpringArm*/
@@ -54,4 +68,8 @@ private:
     /* 캐릭터에 붙은 카메라 컴포넌트 */
     UPROPERTY(VisibleAnywhere, Category = Camera)
     TObjectPtr<UCameraComponent> FollowCamera;
+
+    /* 타겟잠금 컴포넌트 */
+    UPROPERTY(VisibleAnywhere, Category = "Components")
+    TObjectPtr<UROPTargetLockComponent> TargetLockComponent;
 };

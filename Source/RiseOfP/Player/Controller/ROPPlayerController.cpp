@@ -2,11 +2,21 @@
 
 
 #include "ROPPlayerController.h"
+#include <AbilitySystemInterface.h>
+#include <GameFramework/PlayerState.h>
+#include <Kismet/KismetMathLibrary.h>
 #include <Player/Input/ROPInputComponent.h>
 #include <GlobalDefines/ROPGameplayTags.h>
-#include <AbilitySystemInterface.h>
 #include <GlobalDefines/ROPLogDefines.h>
 #include <Game/Instance/ROPGameInstance.h>
+#include <Character/Components/ROPTargetLockComponent.h>
+#include <FunctionLibrary/ROPGameplayFunctionLibrary.h>
+#include <AbilitySystemComponent.h>
+#include <AbilitySystemGlobals.h>
+#include <AbilitySystemBlueprintLibrary.h>
+#include <GameplayEffect.h>
+#include <Character/Monster/ROPMonsterBase.h>
+#include <EngineUtils.h>
 
 #pragma region [Member Functions]
 void AROPPlayerController::SetupInputComponent()
@@ -93,9 +103,123 @@ void AROPPlayerController::NotifyLoadedWorld(FName WorldPackageName, bool bFinal
 
     ROP_LOG(LogROPPlayer, Log, TEXT("End"));
 }
+
+void AROPPlayerController::UpdateRotation(float DeltaTime)
+{
+    /* 잠금 중에는 컨트롤 회전을 직접 정하고 시점 입력은 버린다.
+       Super는 그대로 불러 카메라 매니저의 Pitch 제한, 폰 회전 처리를 거치게 한다 */
+    if (UpdateTargetLockRotation(DeltaTime))
+    {
+        RotationInput = FRotator::ZeroRotator;
+    }
+
+    Super::UpdateRotation(DeltaTime);
+}
+
+void AROPPlayerController::InitPlayerState()
+{
+    /* 서버·스탠드얼론에서만 불린다(클라이언트는 복제된 PlayerState를 OnRep으로 받음) */
+    Super::InitPlayerState();
+
+    NotifyPlayerStateChanged();
+}
+
+void AROPPlayerController::CleanupPlayerState()
+{
+    /* 컨트롤러 파괴 시 서버에서 불린다. Super가 PlayerState를 nullptr로 비운다 */
+    Super::CleanupPlayerState();
+
+    NotifyPlayerStateChanged();
+}
+
+void AROPPlayerController::OnRep_PlayerState()
+{
+    /* 이 시점에 PlayerState는 이미 새 값이다(nullptr이면 해제) */
+    Super::OnRep_PlayerState();
+
+    NotifyPlayerStateChanged();
+}
 #pragma endregion
 
-#pragma region [Input Callbacks]
+#pragma region [PlayerState]
+void AROPPlayerController::NotifyPlayerStateChanged()
+{
+    APlayerState* PrevPlayerState = NotifiedPlayerState.Get();
+    APlayerState* CurrentPlayerState = PlayerState;
+
+    /* 같은 값으로 두 번 오는 경우(리슨 서버의 Init + 복제 등)는 무시 */
+    if (PrevPlayerState == CurrentPlayerState)
+    {
+        return;
+    }
+
+    NotifiedPlayerState = CurrentPlayerState;
+
+    ROP_LOG(LogROPPlayer, Log, TEXT("PlayerState changed : [%s] -> [%s]"), *GetNameSafe(PrevPlayerState), *GetNameSafe(CurrentPlayerState));
+
+    OnSetPlayerStateDelegate.Broadcast(PrevPlayerState, CurrentPlayerState);
+}
+#pragma endregion
+
+#pragma region [Target Lock]
+UROPTargetLockComponent* AROPPlayerController::GetTargetLockComponent() const
+{
+    return UROPGameplayFunctionLibrary::GetTargetLockComponent(GetPawn());
+}
+
+bool AROPPlayerController::UpdateTargetLockRotation(float DeltaTime)
+{
+    if (!IsLocalController())
+    {
+        return false;
+    }
+
+    const APawn* ControlledPawn = GetPawn();
+    const UROPTargetLockComponent* TargetLockComponent = GetTargetLockComponent();
+
+    FVector TargetLocation;
+    if (nullptr == ControlledPawn || nullptr == TargetLockComponent || !TargetLockComponent->GetLockedTargetLocation(TargetLocation))
+    {
+        return false;
+    }
+
+    const FVector ViewPivot = ControlledPawn->GetActorLocation() + FVector(0.f, 0.f, TargetLockViewHeight);
+    FRotator DesiredRotation = UKismetMathLibrary::FindLookAtRotation(ViewPivot, TargetLocation);
+    DesiredRotation.Pitch = FMath::Clamp(DesiredRotation.Pitch - TargetLockPitchOffset, TargetLockPitchMin, TargetLockPitchMax);
+    DesiredRotation.Roll = 0.f;
+
+    const FRotator NewRotation = FMath::RInterpTo(GetControlRotation(), DesiredRotation, DeltaTime, TargetLockRotationInterpSpeed);
+    SetControlRotation(FRotator(NewRotation.Pitch, NewRotation.Yaw, 0.f));
+
+    return true;
+}
+
+float AROPPlayerController::GetMovementBasisYaw() const
+{
+    const APawn* ControlledPawn = GetPawn();
+    const UROPTargetLockComponent* TargetLockComponent = GetTargetLockComponent();
+
+    FVector TargetLocation;
+    if (ControlledPawn && TargetLockComponent && TargetLockComponent->GetLockedTargetLocation(TargetLocation))
+    {
+        const FVector ToTarget = (TargetLocation - ControlledPawn->GetActorLocation()).GetSafeNormal2D();
+        if (!ToTarget.IsNearlyZero())
+        {
+            return ToTarget.Rotation().Yaw;
+        }
+    }
+
+    return GetControlRotation().Yaw;
+}
+
+#pragma endregion
+
+#pragma region [Input]
+UROPInputComponent* AROPPlayerController::GetInputComponent() const
+{
+    return CachedPlayerInputComponent.Get();
+}
+
 void AROPPlayerController::OnNativeActionInput_Started(const FInputActionValue& InputActionValue, FGameplayTag InInputTag)
 {
 
@@ -162,7 +286,7 @@ void AROPPlayerController::OnInput_MoveHeld(const FInputActionValue& InputAction
     }
 
     const FVector2D MovementVector = InputActionValue.Get<FVector2D>();
-    const FRotator MovementRotation(0.f, GetControlRotation().Yaw, 0.f);
+    const FRotator MovementRotation(0.f, GetMovementBasisYaw(), 0.f);
 
     if (MovementVector.Y != 0.f)
     {
@@ -183,7 +307,186 @@ void AROPPlayerController::OnInput_LookHeld(const FInputActionValue& InputAction
 {
     const FVector2D LookAxisVector = InputActionValue.Get<FVector2D>();
 
+    /* 타겟잠금 중에는 카메라를 돌리지 않는다. 전환 입력은 잠금 어빌리티(ROPGA_TargetLock)의 전용 입력 설정이 받는다
+       (그 매핑 컨텍스트가 같은 키를 소비하면 여기까지 오지 않는다. 소비하지 않는 키가 남아도 카메라와 다투지 않게 버린다) */
+    if (const UROPTargetLockComponent* TargetLockComponent = GetTargetLockComponent())
+    {
+        if (TargetLockComponent->HasLockedTarget())
+        {
+            return;
+        }
+    }
+
     AddYawInput(LookAxisVector.X * MouseInputYawScale);
     AddPitchInput(LookAxisVector.Y * MouseInputPitchScale);
+}
+#pragma endregion
+#pragma region [Test Commands]
+void AROPPlayerController::ROPDamageSelf(float Amount)
+{
+#if !UE_BUILD_SHIPPING
+    /* 콘솔에서 값을 빼고 입력하면 0으로 들어온다 */
+    Amount = Amount > 0.f ? Amount : 30.f;
+
+    if (ForwardTestCommandToServer(FString::Printf(TEXT("ROPDamageSelf %f"), Amount)))
+    {
+        return;
+    }
+
+    ApplyTestDamage(GetPawn(), Amount);
+#endif
+}
+
+void AROPPlayerController::ROPDamageTarget(float Amount)
+{
+#if !UE_BUILD_SHIPPING
+    Amount = Amount > 0.f ? Amount : 30.f;
+
+    if (ForwardTestCommandToServer(FString::Printf(TEXT("ROPDamageTarget %f"), Amount)))
+    {
+        return;
+    }
+
+    AActor* Target = FindTestDamageTarget();
+    if (!Target)
+    {
+        ClientMessage(TEXT("ROPDamageTarget : no target"));
+        return;
+    }
+
+    ApplyTestDamage(Target, Amount);
+#endif
+}
+
+void AROPPlayerController::ROPKillSelf()
+{
+#if !UE_BUILD_SHIPPING
+    if (ForwardTestCommandToServer(TEXT("ROPKillSelf")))
+    {
+        return;
+    }
+
+    const AROPCharacterBase* MyCharacter = GetPawn<AROPCharacterBase>();
+    if (MyCharacter)
+    {
+        /* 방어력 등 계산이 생겨도 확실히 0이 되도록 넉넉히 */
+        ApplyTestDamage(GetPawn(), FMath::Max(MyCharacter->GetMaxHealth(), 1.f) * 10.f);
+    }
+#endif
+}
+
+void AROPPlayerController::ROPReviveSelf()
+{
+#if !UE_BUILD_SHIPPING
+    if (ForwardTestCommandToServer(TEXT("ROPReviveSelf")))
+    {
+        return;
+    }
+
+    APawn* MyPawn = GetPawn();
+    if (!MyPawn)
+    {
+        return;
+    }
+
+    FGameplayEventData EventData;
+    EventData.EventTag = ROPGameplayTags::Event_Character_Revive;
+    EventData.Instigator = MyPawn;
+    EventData.Target = MyPawn;
+
+    UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(MyPawn, ROPGameplayTags::Event_Character_Revive, EventData);
+#endif
+}
+
+bool AROPPlayerController::ForwardTestCommandToServer(const FString& Command)
+{
+    if (HasAuthority())
+    {
+        return false;
+    }
+
+    ServerExec(Command);
+    return true;
+}
+
+void AROPPlayerController::ApplyTestDamage(AActor* Target, float Amount)
+{
+    if (!TestDamageEffectClass)
+    {
+        ClientMessage(TEXT("ROP test damage : TestDamageEffectClass is not set (BP_PlayerController)"));
+        return;
+    }
+
+    UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Target);
+    if (!TargetASC || Amount <= 0.f)
+    {
+        ClientMessage(FString::Printf(TEXT("ROP test damage : invalid target or amount (%s, %.1f)"), *GetNameSafe(Target), Amount));
+        return;
+    }
+
+    /* 가해자 ASC = 내 PlayerState의 ASC (없으면 대상 자신) */
+    UAbilitySystemComponent* SourceASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(PlayerState);
+    if (!SourceASC)
+    {
+        SourceASC = TargetASC;
+    }
+
+    FGameplayEffectContextHandle Context = SourceASC->MakeEffectContext();
+    Context.AddInstigator(PlayerState, GetPawn());
+
+    const FGameplayEffectSpecHandle SpecHandle = SourceASC->MakeOutgoingSpec(TestDamageEffectClass, 1.f, Context);
+    if (!SpecHandle.IsValid())
+    {
+        return;
+    }
+
+    SpecHandle.Data->SetSetByCallerMagnitude(ROPGameplayTags::Data_Damage, Amount);
+    SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), TargetASC);
+
+    const AROPCharacterBase* TargetCharacter = Cast<AROPCharacterBase>(Target);
+    ClientMessage(FString::Printf(TEXT("ROP test damage : %s -%.1f -> HP %.1f / %.1f"),
+        *GetNameSafe(Target), Amount,
+        TargetCharacter ? TargetCharacter->GetHealth() : -1.f,
+        TargetCharacter ? TargetCharacter->GetMaxHealth() : -1.f));
+}
+
+AActor* AROPPlayerController::FindTestDamageTarget() const
+{
+    /* 1. 타겟잠금 대상 */
+    if (const UROPTargetLockComponent* TargetLockComponent = GetTargetLockComponent())
+    {
+        if (AActor* LockedTarget = TargetLockComponent->GetLockedTarget())
+        {
+            return LockedTarget;
+        }
+    }
+
+    /* 2. 가장 가까운 살아 있는 몬스터 */
+    const APawn* MyPawn = GetPawn();
+    if (!MyPawn)
+    {
+        return nullptr;
+    }
+
+    AActor* Nearest = nullptr;
+    double NearestDistSq = FMath::Square(static_cast<double>(TestDamageTargetRange));
+
+    for (TActorIterator<AROPMonsterBase> It(GetWorld()); It; ++It)
+    {
+        AROPMonsterBase* Monster = *It;
+        if (!IsValid(Monster) || Monster->GetHealth() <= 0.f)
+        {
+            continue;
+        }
+
+        const double DistSq = FVector::DistSquared(MyPawn->GetActorLocation(), Monster->GetActorLocation());
+        if (DistSq < NearestDistSq)
+        {
+            Nearest = Monster;
+            NearestDistSq = DistSq;
+        }
+    }
+
+    return Nearest;
 }
 #pragma endregion

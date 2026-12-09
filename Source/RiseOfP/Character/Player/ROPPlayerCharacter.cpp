@@ -7,6 +7,7 @@
 #include <GameFramework/SpringArmComponent.h>
 #include <Camera/CameraComponent.h>
 #include <Character/Components/ROPCharacterMovementComponent.h>
+#include <Character/Components/ROPTargetLockComponent.h>
 #include <GameFramework/PlayerState.h>
 #include <AbilitySystemComponent.h>
 #include <GlobalDefines/ROPGlobalEnums.h>
@@ -33,6 +34,10 @@ AROPPlayerCharacter::AROPPlayerCharacter(const FObjectInitializer& ObjectInitial
     FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
     FollowCamera->FieldOfView = 60.f;
     FollowCamera->bUsePawnControlRotation = false; // 카메라는 캐릭터 회전에 따라 회전하지 않음
+
+    /* 타겟잠금 컴포넌트 (대상 찾기·전환·서버 전달) */
+    TargetLockComponent = CreateDefaultSubobject<UROPTargetLockComponent>(TEXT("TargetLockComponent"));
+    check(nullptr != TargetLockComponent);
 
     /* 충돌체 초기 설정 */
     UCapsuleComponent* CapsuleComp = GetCapsuleComponent();

@@ -10,6 +10,8 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Input_Native, "Input.Native");
     UE_DEFINE_GAMEPLAY_TAG(Input_Native_Move, "Input.Native.Move");
     UE_DEFINE_GAMEPLAY_TAG(Input_Native_Look, "Input.Native.Look");
+    UE_DEFINE_GAMEPLAY_TAG(Input_Native_QuickSlot_Upper, "Input.Native.QuickSlot.Upper");
+    UE_DEFINE_GAMEPLAY_TAG(Input_Native_QuickSlot_Lower, "Input.Native.QuickSlot.Lower");
 
     /* Ability 입력들 */
     UE_DEFINE_GAMEPLAY_TAG(Input_Ability, "Input.Ability");
@@ -19,6 +21,9 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Input_Ability_Attack_Light, "Input.Ability.Attack.Light");
     UE_DEFINE_GAMEPLAY_TAG(Input_Ability_Attack_Heavy, "Input.Ability.Attack.Heavy");
     UE_DEFINE_GAMEPLAY_TAG(Input_Ability_QuickSlot_Use, "Input.Ability.QuickSlot.Use");
+    UE_DEFINE_GAMEPLAY_TAG(Input_Ability_TargetLock, "Input.Ability.TargetLock");
+    UE_DEFINE_GAMEPLAY_TAG(Input_Ability_TargetLock_Switch, "Input.Ability.TargetLock.Switch");
+    UE_DEFINE_GAMEPLAY_TAG(Input_Ability_Interact, "Input.Ability.Interact");
 #pragma endregion
 
 #pragma region [Monster]
@@ -29,11 +34,25 @@ namespace ROPGameplayTags
 
 #pragma region [Ability]
     UE_DEFINE_GAMEPLAY_TAG(Ability, "Ability");
-    UE_DEFINE_GAMEPLAY_TAG(Ability_Sprint, "Ability.Sprint");
-    UE_DEFINE_GAMEPLAY_TAG(Ability_SwitchWeapon, "Ability.SwitchWeapon");
-    UE_DEFINE_GAMEPLAY_TAG(Ability_Guard, "Ability.Guard");
-    UE_DEFINE_GAMEPLAY_TAG(Ability_Attack, "Ability.Attack");
-    UE_DEFINE_GAMEPLAY_TAG(Ability_Attack_Combo, "Ability.Attack.Combo");
+    /* 행동 : 캐릭터가 스스로 하는 것. 기절·사망·피격 등 Reaction이 통째로 취소·차단한다 */
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Action, "Ability.Action");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Action_Sprint, "Ability.Action.Sprint");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Action_SwitchWeapon, "Ability.Action.SwitchWeapon");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Action_Guard, "Ability.Action.Guard");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Action_Attack, "Ability.Action.Attack");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Action_Attack_Combo, "Ability.Action.Attack.Combo");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Action_Interact, "Ability.Action.Interact");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Action_Interact_Revive, "Ability.Action.Interact.Revive");
+
+    /* 모드 : 켜 두는 상태. 행동과 따로 끊을지 정한다 */
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Mode, "Ability.Mode");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Mode_TargetLock, "Ability.Mode.TargetLock");
+
+    /* 반응 : 몸에 일어나는 일. Action을 끊는 쪽 */
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction, "Ability.Reaction");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_HealthDepleted, "Ability.Reaction.HealthDepleted");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_Revived, "Ability.Reaction.Revived");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_Death, "Ability.Reaction.Death");
 #pragma endregion
 
 #pragma region [State]
@@ -48,8 +67,21 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(State_Guard_Guarding, "State.Guard.Guarding");
     UE_DEFINE_GAMEPLAY_TAG(State_Action, "State.Action");
     UE_DEFINE_GAMEPLAY_TAG(State_Action_WeaponSwitch, "State.Action.WeaponSwitch");
+    UE_DEFINE_GAMEPLAY_TAG(State_Action_Interact, "State.Action.Interact");
+    UE_DEFINE_GAMEPLAY_TAG(State_Movement, "State.Movement");
+    UE_DEFINE_GAMEPLAY_TAG(State_Movement_Immobile, "State.Movement.Immobile");
     UE_DEFINE_GAMEPLAY_TAG(State_UseAbility, "State.UseAbility");
     UE_DEFINE_GAMEPLAY_TAG(State_UseAbility_Attack, "State.UseAbility.Attack");
+    UE_DEFINE_GAMEPLAY_TAG(State_TargetLock, "State.TargetLock");
+    UE_DEFINE_GAMEPLAY_TAG(State_Downed, "State.Downed");
+    UE_DEFINE_GAMEPLAY_TAG(State_Dead, "State.Dead");
+    UE_DEFINE_GAMEPLAY_TAG(State_FallDirection, "State.FallDirection");
+    UE_DEFINE_GAMEPLAY_TAG(State_FallDirection_Front, "State.FallDirection.Front");
+    UE_DEFINE_GAMEPLAY_TAG(State_FallDirection_Back, "State.FallDirection.Back");
+
+    UE_DEFINE_GAMEPLAY_TAG(State_Item, "State.Item");
+    UE_DEFINE_GAMEPLAY_TAG(State_Item_Use, "State.Item.Use");
+    UE_DEFINE_GAMEPLAY_TAG(State_Item_Pickup, "State.Item.Pickup");
 #pragma endregion
 
 #pragma region [InputWindow]
@@ -75,6 +107,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Data_Stat_Player_Fable, "Data.Stat.Player.Fable");
     UE_DEFINE_GAMEPLAY_TAG(Data_Stat_Monster, "Data.Stat.Monster");
     UE_DEFINE_GAMEPLAY_TAG(Data_Stat_Monster_GroggyGauge, "Data.Stat.Monster.GroggyGauge");
+    UE_DEFINE_GAMEPLAY_TAG(Data_Damage, "Data.Damage");
 #pragma endregion
 
 #pragma region [Event]
@@ -87,15 +120,24 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_Movement_SprintEnd, "Event.Character.Movement.SprintEnd");
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_Movement_GuardStart, "Event.Character.Movement.GuardStart");
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_Movement_GuardEnd, "Event.Character.Movement.GuardEnd");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Character_Health, "Event.Character.Health");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Character_Health_Depleted, "Event.Character.Health.Depleted");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Character_Death, "Event.Character.Death");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Character_Revive, "Event.Character.Revive");
 
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability, "Event.Ability");
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_Combo, "Event.Ability.Combo");
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_Combo_Advance, "Event.Ability.Combo.Advance");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Ability_QuickSlot, "Event.Ability.QuickSlot");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Ability_QuickSlot_UseItem, "Event.Ability.QuickSlot.UseItem");
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_MonsterSkill, "Event.Ability.MonsterSkill");
 
     UE_DEFINE_GAMEPLAY_TAG(Event_InputWindow, "Event.InputWindow");
     UE_DEFINE_GAMEPLAY_TAG(Event_InputWindow_Open, "Event.InputWindow.Open");
     UE_DEFINE_GAMEPLAY_TAG(Event_InputWindow_Close, "Event.InputWindow.Close");
+
+    UE_DEFINE_GAMEPLAY_TAG(Event_Interact, "Event.Interact");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Interact_Revive, "Event.Interact.Revive");
 #pragma endregion
 
 #pragma region [Item]
@@ -112,5 +154,14 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_Weapons_2, "Item.EquipmentSlots.Weapons.2");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_LegionArm, "Item.EquipmentSlots.LegionArm");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_LegionArm_1, "Item.EquipmentSlots.LegionArm.1");
+    UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_QuickSlots, "Item.EquipmentSlots.QuickSlots");
+    UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_QuickSlots_UpperSlots, "Item.EquipmentSlots.QuickSlots.UpperSlots");
+    UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_QuickSlots_UpperSlots_1, "Item.EquipmentSlots.QuickSlots.UpperSlots.1");
+    UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_QuickSlots_UpperSlots_2, "Item.EquipmentSlots.QuickSlots.UpperSlots.2");
+    UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_QuickSlots_UpperSlots_3, "Item.EquipmentSlots.QuickSlots.UpperSlots.3");
+    UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_QuickSlots_LowerSlots, "Item.EquipmentSlots.QuickSlots.LowerSlots");
+    UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_QuickSlots_LowerSlots_1, "Item.EquipmentSlots.QuickSlots.LowerSlots.1");
+    UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_QuickSlots_LowerSlots_2, "Item.EquipmentSlots.QuickSlots.LowerSlots.2");
+    UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_QuickSlots_LowerSlots_3, "Item.EquipmentSlots.QuickSlots.LowerSlots.3");
 #pragma endregion
 }
