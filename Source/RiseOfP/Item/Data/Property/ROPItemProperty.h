@@ -74,6 +74,10 @@ struct FROPItemProperty_SlotItem : public FROPItemProperty
     UPROPERTY(EditDefaultsOnly, Category="Item")
     EROPItemUseMode UseMode = EROPItemUseMode::Instant;
     
+    // 아이템 사용 중 이동이 가능한지 여부
+    UPROPERTY(EditDefaultsOnly, Category="Item")
+    bool bStopMovementWhileUsing = false;
+    
     // 아이템 사용에 대한 애니메이션 정보를 담을 ActionGroup
     UPROPERTY(EditDefaultsOnly, Category="Item")
     TObjectPtr<UROPActionGroupData> ActionGroup = nullptr;
