@@ -111,6 +111,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Data_Stat_Monster, "Data.Stat.Monster");
     UE_DEFINE_GAMEPLAY_TAG(Data_Stat_Monster_GroggyGauge, "Data.Stat.Monster.GroggyGauge");
     UE_DEFINE_GAMEPLAY_TAG(Data_Damage, "Data.Damage");
+    UE_DEFINE_GAMEPLAY_TAG(Data_HealRatio, "Data.HealRatio");
 #pragma endregion
 
 #pragma region [Event]
@@ -156,6 +157,9 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_Weapons, "Item.EquipmentSlots.Weapons");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_Weapons_1, "Item.EquipmentSlots.Weapons.1");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_Weapons_2, "Item.EquipmentSlots.Weapons.2");
+    /* 보조 손 무기 (원작 몬스터의 왼손 무기처럼 주무기와 따로 드는 무기). Weapons의 하위가 아닌 형제 태그라
+       인벤토리 묶음·무기 전환·액션 그룹(Weapons 기준)에 섞이지 않는다 */
+    UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_WeaponSub, "Item.EquipmentSlots.WeaponSub");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_LegionArm, "Item.EquipmentSlots.LegionArm");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_LegionArm_1, "Item.EquipmentSlots.LegionArm.1");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_QuickSlots, "Item.EquipmentSlots.QuickSlots");

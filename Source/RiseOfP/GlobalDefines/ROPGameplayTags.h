@@ -127,6 +127,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Monster_GroggyGauge);
     /* 피해량 (피해 GE의 SetByCaller) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Damage);
+    /* 회복량 비율 -> 최대 체력 비율 (회복 GE의 SetByCaller) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_HealRatio);
 #pragma endregion
 
 #pragma region [Event]
@@ -179,6 +181,7 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_Weapons);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_Weapons_1);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_Weapons_2);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_WeaponSub);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_LegionArm);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_LegionArm_1);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_QuickSlots);
