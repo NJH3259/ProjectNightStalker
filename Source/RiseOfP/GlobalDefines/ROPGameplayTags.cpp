@@ -44,6 +44,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Ability_Action_Attack_Combo, "Ability.Action.Attack.Combo");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Action_Interact, "Ability.Action.Interact");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Action_Interact_Revive, "Ability.Action.Interact.Revive");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Action_MonsterOpening, "Ability.Action.MonsterOpening");
 
     /* 모드 : 켜 두는 상태. 행동과 따로 끊을지 정한다 */
     UE_DEFINE_GAMEPLAY_TAG(Ability_Mode, "Ability.Mode");
@@ -79,6 +80,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(State_Downed, "State.Downed");
     UE_DEFINE_GAMEPLAY_TAG(State_Downed_Settled, "State.Downed.Settled");
     UE_DEFINE_GAMEPLAY_TAG(State_Dead, "State.Dead");
+    UE_DEFINE_GAMEPLAY_TAG(State_Opening, "State.Opening");
     UE_DEFINE_GAMEPLAY_TAG(State_FallDirection, "State.FallDirection");
     UE_DEFINE_GAMEPLAY_TAG(State_FallDirection_Front, "State.FallDirection.Front");
     UE_DEFINE_GAMEPLAY_TAG(State_FallDirection_Back, "State.FallDirection.Back");
@@ -133,6 +135,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_Item, "Event.Ability.Item");
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_Item_UseItem, "Event.Ability.Item.UseItem");
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_MonsterSkill, "Event.Ability.MonsterSkill");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Ability_MonsterOpening, "Event.Ability.MonsterOpening");
 
     UE_DEFINE_GAMEPLAY_TAG(Event_InputWindow, "Event.InputWindow");
     UE_DEFINE_GAMEPLAY_TAG(Event_InputWindow_Open, "Event.InputWindow.Open");
@@ -140,6 +143,10 @@ namespace ROPGameplayTags
 
     UE_DEFINE_GAMEPLAY_TAG(Event_Interact, "Event.Interact");
     UE_DEFINE_GAMEPLAY_TAG(Event_Interact_Revive, "Event.Interact.Revive");
+
+    UE_DEFINE_GAMEPLAY_TAG(Event_AI, "Event.AI");
+    UE_DEFINE_GAMEPLAY_TAG(Event_AI_Opening, "Event.AI.Opening");
+    UE_DEFINE_GAMEPLAY_TAG(Event_AI_Opening_Wake, "Event.AI.Opening.Wake");
 #pragma endregion
 
 #pragma region [Item]
@@ -150,6 +157,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Item_Categories_Equipment_LegionArm, "Item.Categories.Equipment.LegionArm");
     UE_DEFINE_GAMEPLAY_TAG(Item_Categories_Consumable, "Item.Categories.Consumable");
     UE_DEFINE_GAMEPLAY_TAG(Item_Categories_Consumable_PulseCell, "Item.Categories.Consumable.PulseCell");
+    UE_DEFINE_GAMEPLAY_TAG(Item_Categories_Consumable_Grinder, "Item.Categories.Consumable.Grinder");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots, "Item.EquipmentSlots");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_Weapons, "Item.EquipmentSlots.Weapons");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_Weapons_1, "Item.EquipmentSlots.Weapons.1");
@@ -168,5 +176,30 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_QuickSlots_LowerSlots_1, "Item.EquipmentSlots.QuickSlots.LowerSlots.1");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_QuickSlots_LowerSlots_2, "Item.EquipmentSlots.QuickSlots.LowerSlots.2");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_QuickSlots_LowerSlots_3, "Item.EquipmentSlots.QuickSlots.LowerSlots.3");
+#pragma endregion
+
+    // 데미지 판정에 사용할 태그
+#pragma region [Damage]
+    UE_DEFINE_GAMEPLAY_TAG(Damage, "Damage");
+    UE_DEFINE_GAMEPLAY_TAG(Damage_Type, "Damage.Type");
+    UE_DEFINE_GAMEPLAY_TAG(Damage_Type_Physical, "Damage.Type.Physical");
+    UE_DEFINE_GAMEPLAY_TAG(Damage_Type_Physical_Slash, "Damage.Type.Physical.Slash");
+    UE_DEFINE_GAMEPLAY_TAG(Damage_Type_Physical_Strike, "Damage.Type.Physical.Strike");
+    UE_DEFINE_GAMEPLAY_TAG(Damage_Type_Physical_Pierce, "Damage.Type.Physical.Pierce");
+    UE_DEFINE_GAMEPLAY_TAG(Damage_Type_Element, "Damage.Type.Element");
+    UE_DEFINE_GAMEPLAY_TAG(Damage_Type_Element_Fire, "Damage.Type.Element.Fire");
+    UE_DEFINE_GAMEPLAY_TAG(Damage_Type_Element_Electric, "Damage.Type.Element.Electric");
+    UE_DEFINE_GAMEPLAY_TAG(Damage_Type_Element_Acid, "Damage.Type.Element.Acid");
+#pragma endregion
+
+    // 피격 부위 판정에 사용할 태그
+#pragma region [HitZone]
+    UE_DEFINE_GAMEPLAY_TAG(HitZone, "HitZone");
+    UE_DEFINE_GAMEPLAY_TAG(HitZone_Part, "HitZone.Part");
+    UE_DEFINE_GAMEPLAY_TAG(HitZone_Part_Head, "HitZone.Part.Head");
+    UE_DEFINE_GAMEPLAY_TAG(HitZone_Part_Torso, "HitZone.Part.Torso");
+    UE_DEFINE_GAMEPLAY_TAG(HitZone_Part_Arm, "HitZone.Part.Arm");
+    UE_DEFINE_GAMEPLAY_TAG(HitZone_Part_Leg, "HitZone.Part.Leg");
+    UE_DEFINE_GAMEPLAY_TAG(HitZone_Part_WeakPoint, "HitZone.Part.WeakPoint");
 #pragma endregion
 }
