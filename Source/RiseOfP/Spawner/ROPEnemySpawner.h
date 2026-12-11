@@ -31,7 +31,7 @@ struct FROPEnemySpawnEntry
     FTransform SpawnPoint;
     
     UPROPERTY(EditAnywhere, meta=(EditCondition="!bRandomPosition && bUseTargetPoint", EditConditionHides))
-    ATargetPoint* TargetPoint;
+    TObjectPtr<ATargetPoint> TargetPoint = nullptr;
 };
 
 /*
