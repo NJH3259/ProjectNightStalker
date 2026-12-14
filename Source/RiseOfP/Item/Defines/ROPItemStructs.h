@@ -80,7 +80,7 @@ struct FROPItemBasicInfo
 
     /* 아이템 최대 중첩 수량 */
     UPROPERTY(EditDefaultsOnly, Category = "Item", meta = (ClampMin = "1", UIMin = "1", 
-        EditConditions = "StackType==EROPItemStackType::Stackable", EditConditionHides))
+        EditCondition = "StackType==EROPItemStackType::Stackable", EditConditionHides))
     int32 MaxStackCount = 1;
     
     /* 인벤토리 섹션 내에서 정렬 순서를 위한 값 */

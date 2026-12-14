@@ -83,9 +83,10 @@ private:
 
 #pragma region[Server Functions]
 public:
-    /* 아이템 추가. 기존 항목에 중첩 가능한 만큼 채운다. 실제로 추가된 수량 반환 
-     * 아이템의 보유 방식 Enum 따라 보유 수량을 넘길 경우 새 Entry를 만들지 여부를 결정한다
-     * Stackable, Unique -> 신규 엔트리 안만듬, Instance -> 신규 엔트리 만듬 
+    /* 아이템 추가. 실제로 추가된 수량 반환. 보유 방식(StackType)에 따라
+     *  - Stackable : 가방 항목은 ItemId당 하나(없으면 생성). MaxStackCount까지 채우고 남는 수량은 그 항목의 StorageQuantity로
+     *  - Unique    : 항목이 없을 때만 수량 1로 생성. 이미 있으면 추가하지 않고 0 반환
+     *  - Instance  : 수량만큼 수량 1인 새 항목
      */
     int32 AddItem(const FPrimaryAssetId& ItemId, int32 Quantity = 1);
 
