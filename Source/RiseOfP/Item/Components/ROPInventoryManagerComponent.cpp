@@ -106,51 +106,51 @@ int32 UROPInventoryManagerComponent::AddItem(const FPrimaryAssetId& ItemId, int3
 
     switch (BasicInfo.StackType)
     {
-    case EROPItemStackType::Instance:
-    {
-        /* 개체별 : 하나마다 새 항목. 창고로 가지 않는다 */
-        for (int32 Count = 0; Count < Quantity; ++Count)
+        case EROPItemStackType::Instance:
         {
-            AddNewEntry(1, 0);
-        }
-
-        return Quantity;
-    }
-
-    case EROPItemStackType::Unique:
-    {
-        /* 단일 보유 : 이미 있으면 추가하지 않는다 (재사용 아이템은 수량이 줄지 않으므로 항상 1) */
-        if (FindEntryByItemId(ItemId))
-        {
-            return 0;
-        }
-
-        AddNewEntry(1, 0);
-        return 1;
-    }
-
-    case EROPItemStackType::Stackable:
-    default:
-    {
-        /* 겹침 : 가방 항목은 ItemId당 하나. 최대치까지 가방에, 남는 수량은 같은 항목의 창고 수량으로 */
-        const int32 MaxStackCount = FMath::Max(1, BasicInfo.MaxStackCount);
-
-        FROPInventoryEntry* Entry = FindEntryByItemIdMutable(ItemId);
-        if (!Entry)
-        {
-            const int32 BagCount = FMath::Min(Quantity, MaxStackCount);
-            AddNewEntry(BagCount, Quantity - BagCount);
+            /* 개체별 : 하나마다 새 항목. 창고로 가지 않는다 */
+            for (int32 Count = 0; Count < Quantity; ++Count)
+            {
+                AddNewEntry(1, 0);
+            }
+    
             return Quantity;
         }
-
-        /* 가방에 남은 자리 (최대치가 줄어 이미 넘친 경우는 0) */
-        const int32 BagCount = FMath::Clamp(MaxStackCount - Entry->Quantity, 0, Quantity);
-        Entry->Quantity += BagCount;
-        Entry->StorageQuantity += Quantity - BagCount;
-
-        MarkEntryChanged(*Entry);
-        return Quantity;
-    }
+    
+        case EROPItemStackType::Unique:
+        {
+            /* 단일 보유 : 이미 있으면 추가하지 않는다 (재사용 아이템은 수량이 줄지 않으므로 항상 1) */
+            if (FindEntryByItemId(ItemId))
+            {
+                return 0;
+            }
+    
+            AddNewEntry(1, 0);
+            return 1;
+        }
+    
+        case EROPItemStackType::Stackable:
+        default:
+        {
+            /* 겹침 : 가방 항목은 ItemId당 하나. 최대치까지 가방에, 남는 수량은 같은 항목의 창고 수량으로 */
+            const int32 MaxStackCount = FMath::Max(1, BasicInfo.MaxStackCount);
+    
+            FROPInventoryEntry* Entry = FindEntryByItemIdMutable(ItemId);
+            if (!Entry)
+            {
+                const int32 BagCount = FMath::Min(Quantity, MaxStackCount);
+                AddNewEntry(BagCount, Quantity - BagCount);
+                return Quantity;
+            }
+    
+            /* 가방에 남은 자리 (최대치가 줄어 이미 넘친 경우는 0) */
+            const int32 BagCount = FMath::Clamp(MaxStackCount - Entry->Quantity, 0, Quantity);
+            Entry->Quantity += BagCount;
+            Entry->StorageQuantity += Quantity - BagCount;
+    
+            MarkEntryChanged(*Entry);
+            return Quantity;
+        }
     }
 }
 
@@ -176,7 +176,15 @@ int32 UROPInventoryManagerComponent::RemoveItem(const FGuid& EntryId, int32 Quan
         return RemoveCount;
     }
 
-    /* 수량이 0이면 항목 제거. 장착 중이면 먼저 해제 */
+    /* 수량이 남았거나, 0이어도 남겨야 하는 항목(창고 수량 / 기본 아이템)은 값만 갱신.
+       장착도 유지한다 → 벨트에 흐리게 남고, 다시 얻으면 같은 칸에 채워진다 */
+    if (Entry->Quantity > 0 || ShouldKeepEmptyEntry(*Entry))
+    {
+        MarkEntryChanged(*Entry);
+        return RemoveCount;
+    }
+    
+    /* 가방과 창고 모두 0이고 기본 아이템도 아니면 항목 제거. 장착 중이면 먼저 해제 */
     if (Entry->IsEquipped())
     {
         UnequipItem(Entry->EquippedSlotTag);
@@ -399,11 +407,17 @@ void UROPInventoryManagerComponent::EndUseItem(const FGuid& EntryId, bool bConsu
     ItemEffectApplier.Remove(GetOwnerAbilitySystemComponent(), EntryId, EROPItemPropertyTrigger::OnUse);
 
     const FROPInventoryEntry* Entry = FindEntry(EntryId);
-    const UROPItemData* ItemData = LoadItemData(Entry->ItemId);
-    if (!bConsume || !Entry || !IsItemConsumedOnUse(ItemData))
+    if (!bConsume || !Entry)
     {
         return;
     }
+    
+    const UROPItemData* ItemData = LoadItemData(Entry->ItemId);
+    if (!IsItemConsumedOnUse(ItemData))
+    {
+        return;
+    }
+
 
     /* UseItem과 같은 순서 : 묶음을 먼저 꺼내고 → 소모 → 활성 슬롯이 비었으면 다음 아이템으로 */
     const FGameplayTag GroupTag = GetSlotGroupTag(Entry->EquippedSlotTag);
@@ -901,6 +915,19 @@ FROPInventoryEntry* UROPInventoryManagerComponent::FindEntryByItemIdMutable(cons
     {
         return Item.ItemId == ItemId;
     });
+}
+
+bool UROPInventoryManagerComponent::ShouldKeepEmptyEntry(const FROPInventoryEntry& Entry) const
+{
+    /* 창고에 남아 있으면 유지 (출정 준비 때 창고에서 꺼내 채운다) */
+    if (Entry.StorageQuantity > 0)
+    {
+        return true;
+    }
+
+    /* 기본 아이템은 다 써도 유지 */
+    const UROPItemData* ItemData = LoadItemData(Entry.ItemId);
+    return ItemData && ItemData->GetBasicInfo().ItemCategory.MatchesTag(ROPGameplayTags::Item_Categories_Consumable_Basic);
 }
 
 void UROPInventoryManagerComponent::OnRep_ActiveSlots(const TArray<FROPActiveEquipmentSlot>& PreviousActiveSlots)

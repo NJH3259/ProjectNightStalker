@@ -90,7 +90,9 @@ public:
      */
     int32 AddItem(const FPrimaryAssetId& ItemId, int32 Quantity = 1);
 
-    /* 항목 수량 감소. 0이 되면 항목 제거(장착 중이면 해제 후). 실제로 줄어든 수량 반환 */
+    /* 항목 수량 감소. 실제로 줄어든 수량 반환
+     * 0이 되면 창고 수량이 남아 있거나 기본 아이템이면 수량 0으로 유지(장착도 유지),
+     * 그 외에는 항목 제거(장착 중이면 해제 후) */
     int32 RemoveItem(const FGuid& EntryId, int32 Quantity = 1);
 
     /* 장비 슬롯에 장착. 그 슬롯에 있던 아이템은 해제된다 */
@@ -230,6 +232,9 @@ private:
     /* 이미 해당 아이템이 항목에 있는지 찾기 위한 함수 
      * AddItem 시 Entry를 새로 만들 수 없는 경우 이 아이템이 인벤토리 내에 있는지 검사해야함 */
     FROPInventoryEntry* FindEntryByItemIdMutable(const FPrimaryAssetId& ItemId);
+    
+    /* 가방 수량이 0이 된 항목을 남길지 (창고 수량이 남아 있거나, 기본 아이템이면 유지) */
+    bool ShouldKeepEmptyEntry(const FROPInventoryEntry& Entry) const;
 
 private:
     UFUNCTION()
