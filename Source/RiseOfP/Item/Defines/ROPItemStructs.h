@@ -76,6 +76,10 @@ struct FROPItemBasicInfo
     /* 아이템 최대 중첩 수량 */
     UPROPERTY(EditDefaultsOnly, Category = "Item", meta = (ClampMin = "1", UIMin = "1"))
     int32 MaxStackCount = 1;
+    
+    /* 인벤토리 섹션 내에서 정렬 순서를 위한 값 */
+    UPROPERTY(EditDefaultsOnly, Category="Item", meta = (ClampMin = "0", UIMin = "0"))
+    int32 SortOrder = 0;
 };
 
 /* 초기 보유 아이템 정보 */

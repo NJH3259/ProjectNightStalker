@@ -631,8 +631,8 @@ void UROPInventoryManagerComponent::DumpInventory() const
 
     for (const FROPInventoryEntry& Entry : InventoryList.Entries)
     {
-        ROP_SUBLOG(LogROPItem, Log, TEXT("  Item[%s] Quantity[%d] Slot[%s] EntryId[%s]"),
-            *Entry.ItemId.ToString(), Entry.Quantity, *Entry.EquippedSlotTag.ToString(), *Entry.EntryId.ToString());
+        ROP_SUBLOG(LogROPItem, Log, TEXT("  Item[%s] Quantity[%d] Storage[%d] Slot[%s] EntryId[%s]"),
+            *Entry.ItemId.ToString(), Entry.Quantity, Entry.StorageQuantity, *Entry.EquippedSlotTag.ToString(), *Entry.EntryId.ToString());
     }
     
     ROP_SUBLOG(LogROPItem, Log, TEXT("  QuickSlot Selected[%s] Request[%d/%d] Pending[%d]"),
