@@ -83,7 +83,10 @@ private:
 
 #pragma region[Server Functions]
 public:
-    /* 아이템 추가. 기존 항목에 중첩 가능한 만큼 채우고 남으면 새 항목을 만든다. 실제로 추가된 수량 반환 */
+    /* 아이템 추가. 기존 항목에 중첩 가능한 만큼 채운다. 실제로 추가된 수량 반환 
+     * 아이템의 보유 방식 Enum 따라 보유 수량을 넘길 경우 새 Entry를 만들지 여부를 결정한다
+     * Stackable, Unique -> 신규 엔트리 안만듬, Instance -> 신규 엔트리 만듬 
+     */
     int32 AddItem(const FPrimaryAssetId& ItemId, int32 Quantity = 1);
 
     /* 항목 수량 감소. 0이 되면 항목 제거(장착 중이면 해제 후). 실제로 줄어든 수량 반환 */
@@ -174,6 +177,11 @@ public:
     
     /* 퀵슬롯 전환 응답을 기다리는 중인지 확인*/
     bool IsQuickSlotSwitchPending() const {return bQuickSlotSwitchPending; }
+    
+    /* 해당 아이템의 첫 항목 (Stackable / Unique는 ItemId당 항목이 하나뿐). 없으면 nullptr. 반환된 포인터는 보관하지 않는다 
+     * -> 맴버 함수 FindEntryByItemIdMutable와 같은 동작
+     */
+    const FROPInventoryEntry* FindEntryByItemId(const FPrimaryAssetId& ItemId) const;
 #pragma endregion
 
 #pragma region[Member Functions]
@@ -217,6 +225,10 @@ private:
     
     /* 아이템 속성에 사용 후 수량 제거 속성인지 검사 */
     bool IsItemConsumedOnUse(const UROPItemData* ItemData) const;
+    
+    /* 이미 해당 아이템이 항목에 있는지 찾기 위한 함수 
+     * AddItem 시 Entry를 새로 만들 수 없는 경우 이 아이템이 인벤토리 내에 있는지 검사해야함 */
+    FROPInventoryEntry* FindEntryByItemIdMutable(const FPrimaryAssetId& ItemId);
 
 private:
     UFUNCTION()

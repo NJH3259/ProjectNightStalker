@@ -89,45 +89,69 @@ int32 UROPInventoryManagerComponent::AddItem(const FPrimaryAssetId& ItemId, int3
         return 0;
     }
 
-    const int32 MaxStackCount = FMath::Max(1, ItemData->GetBasicInfo().MaxStackCount);
-    int32 Remaining = Quantity;
+    const FROPItemBasicInfo& BasicInfo = ItemData->GetBasicInfo();
 
-    /* 기존 항목에 중첩 가능한 만큼 채우기 */
-    for (FROPInventoryEntry& Entry : InventoryList.Entries)
+    /* 새 항목 생성 (서버: 복제 표시 + 추가 통지) */
+    auto AddNewEntry = [this, &ItemId](int32 BagQuantity, int32 StorageQuantity)
     {
-        if (Remaining <= 0)
-        {
-            break;
-        }
-
-        if (Entry.ItemId != ItemId || Entry.Quantity >= MaxStackCount)
-        {
-            continue;
-        }
-
-        const int32 AddCount = FMath::Min(Remaining, MaxStackCount - Entry.Quantity);
-        Entry.Quantity += AddCount;
-        Remaining -= AddCount;
-
-        MarkEntryChanged(Entry);
-    }
-
-    /* 남은 수량은 새 항목으로 */
-    while (Remaining > 0)
-    {
-        const int32 AddCount = FMath::Min(Remaining, MaxStackCount);
-        Remaining -= AddCount;
-
         FROPInventoryEntry& NewEntry = InventoryList.Entries.AddDefaulted_GetRef();
         NewEntry.EntryId = FGuid::NewGuid();
         NewEntry.ItemId = ItemId;
-        NewEntry.Quantity = AddCount;
+        NewEntry.Quantity = BagQuantity;
+        NewEntry.StorageQuantity = StorageQuantity;
 
         InventoryList.MarkItemDirty(NewEntry);
         HandleEntryAdded(NewEntry);
+    };
+
+    switch (BasicInfo.StackType)
+    {
+    case EROPItemStackType::Instance:
+    {
+        /* 개체별 : 하나마다 새 항목. 창고로 가지 않는다 */
+        for (int32 Count = 0; Count < Quantity; ++Count)
+        {
+            AddNewEntry(1, 0);
+        }
+
+        return Quantity;
     }
 
-    return Quantity;
+    case EROPItemStackType::Unique:
+    {
+        /* 단일 보유 : 이미 있으면 추가하지 않는다 (재사용 아이템은 수량이 줄지 않으므로 항상 1) */
+        if (FindEntryByItemId(ItemId))
+        {
+            return 0;
+        }
+
+        AddNewEntry(1, 0);
+        return 1;
+    }
+
+    case EROPItemStackType::Stackable:
+    default:
+    {
+        /* 겹침 : 가방 항목은 ItemId당 하나. 최대치까지 가방에, 남는 수량은 같은 항목의 창고 수량으로 */
+        const int32 MaxStackCount = FMath::Max(1, BasicInfo.MaxStackCount);
+
+        FROPInventoryEntry* Entry = FindEntryByItemIdMutable(ItemId);
+        if (!Entry)
+        {
+            const int32 BagCount = FMath::Min(Quantity, MaxStackCount);
+            AddNewEntry(BagCount, Quantity - BagCount);
+            return Quantity;
+        }
+
+        /* 가방에 남은 자리 (최대치가 줄어 이미 넘친 경우는 0) */
+        const int32 BagCount = FMath::Clamp(MaxStackCount - Entry->Quantity, 0, Quantity);
+        Entry->Quantity += BagCount;
+        Entry->StorageQuantity += Quantity - BagCount;
+
+        MarkEntryChanged(*Entry);
+        return Quantity;
+    }
+    }
 }
 
 int32 UROPInventoryManagerComponent::RemoveItem(const FGuid& EntryId, int32 Quantity)
@@ -638,6 +662,14 @@ void UROPInventoryManagerComponent::DumpInventory() const
     ROP_SUBLOG(LogROPItem, Log, TEXT("  QuickSlot Selected[%s] Request[%d/%d] Pending[%d]"),
         *SelectedQuickSlotGroup.ToString(), QuickSlotRequestId, LastQuickSlotRequestId, bQuickSlotSwitchPending ? 1 : 0);
 }
+
+const FROPInventoryEntry* UROPInventoryManagerComponent::FindEntryByItemId(const FPrimaryAssetId& ItemId) const
+{
+    return InventoryList.Entries.FindByPredicate([&ItemId](const FROPInventoryEntry& Item)
+    {
+        return Item.ItemId == ItemId;
+    });
+}
 #pragma endregion
 
 #pragma region[Member Functions]
@@ -861,6 +893,14 @@ bool UROPInventoryManagerComponent::IsItemConsumedOnUse(const UROPItemData* Item
 {
     const FROPItemProperty_SlotItem* SlotItemProperty = ItemData ? ItemData->GetItemProperty<FROPItemProperty_SlotItem>() : nullptr;
     return !SlotItemProperty || SlotItemProperty->bConsumedOnUse;
+}
+
+FROPInventoryEntry* UROPInventoryManagerComponent::FindEntryByItemIdMutable(const FPrimaryAssetId& ItemId)
+{
+    return InventoryList.Entries.FindByPredicate([&ItemId](const FROPInventoryEntry& Item)
+    {
+        return Item.ItemId == ItemId;
+    });
 }
 
 void UROPInventoryManagerComponent::OnRep_ActiveSlots(const TArray<FROPActiveEquipmentSlot>& PreviousActiveSlots)
