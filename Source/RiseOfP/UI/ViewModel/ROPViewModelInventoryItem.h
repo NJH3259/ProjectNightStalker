@@ -65,6 +65,9 @@ public:
     FGameplayTag GetEquippedSlotTag() const { return EquippedSlotTag; }
     FText GetItemName() const { return ItemName; }
     FText GetItemDescription() const { return ItemDescription; }
+    FText GetItemLoreText() const { return ItemLoreText; }
+    FText GetBuffDescription() const { return BuffDescription; }
+    TSoftObjectPtr<UTexture2D> GetBuffIcon() const { return BuffIcon; }
     TSoftObjectPtr<UTexture2D> GetIcon() const { return Icon; }
     FGameplayTag GetCategoryTag() const { return CategoryTag; }
     int32 GetSortOrder() const { return SortOrder; }
@@ -80,6 +83,9 @@ private:
     void SetEquippedSlotTag(FGameplayTag NewValue);
     void SetItemName(const FText& NewValue);
     void SetItemDescription(const FText& NewValue);
+    void SetItemLoreText(const FText& NewValue);
+    void SetBuffDescription(const FText& NewValue);
+    void SetBuffIcon(const TSoftObjectPtr<UTexture2D>& NewValue);
     void SetIcon(const TSoftObjectPtr<UTexture2D>& NewValue);
     void SetCategoryTag(FGameplayTag NewValue);
     void SetSortOrder(int32 NewValue);
@@ -111,6 +117,16 @@ private:
     
     UPROPERTY(BlueprintReadOnly, FieldNotify, Getter, meta=(AllowPrivateAccess=true))
     FText ItemDescription;
+    
+    UPROPERTY(BlueprintReadOnly, FieldNotify, Getter, meta=(AllowPrivateAccess=true))
+    FText ItemLoreText;
+
+    /* 효과 줄 (BuffInfo 속성). 없으면 비어 있다 */
+    UPROPERTY(BlueprintReadOnly, FieldNotify, Getter, meta=(AllowPrivateAccess=true))
+    FText BuffDescription;
+
+    UPROPERTY(BlueprintReadOnly, FieldNotify, Getter, meta=(AllowPrivateAccess=true))
+    TSoftObjectPtr<UTexture2D> BuffIcon;
     
     UPROPERTY(BlueprintReadOnly, FieldNotify, Getter, meta=(AllowPrivateAccess=true))
     TSoftObjectPtr<UTexture2D> Icon;

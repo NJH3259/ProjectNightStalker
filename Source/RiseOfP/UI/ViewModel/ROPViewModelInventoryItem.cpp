@@ -44,10 +44,16 @@ void UROPViewModelInventoryItem::SetItemData(const UROPItemData* ItemData)
     const FROPItemBasicInfo& Info = ItemData->GetBasicInfo();
     SetItemName(Info.ItemName);
     SetItemDescription(Info.Description);
+    SetItemLoreText(Info.LoreText);
     SetIcon(Info.Icon);
     SetCategoryTag(Info.ItemCategory);
     SetSortOrder(Info.SortOrder);
     SetStackType(Info.StackType);
+    
+    /* 효과 줄 : BuffInfo 속성이 있는 아이템만 */
+    const FROPItemProperty_BuffInfo* BuffInfo = ItemData->GetItemProperty<FROPItemProperty_BuffInfo>();
+    SetBuffDescription(BuffInfo ? BuffInfo->Description : FText::GetEmpty());
+    SetBuffIcon(BuffInfo ? BuffInfo->Icon : TSoftObjectPtr<UTexture2D>());
 
     /* 값을 모두 채운 뒤에 알린다 (받는 쪽이 이 시점에 SortOrder 등을 읽는다) */
     SetbIsDataLoaded(true);
@@ -96,6 +102,21 @@ void UROPViewModelInventoryItem::SetItemName(const FText& NewValue)
 void UROPViewModelInventoryItem::SetItemDescription(const FText& NewValue)
 {
     UE_MVVM_SET_PROPERTY_VALUE(ItemDescription, NewValue);
+}
+
+void UROPViewModelInventoryItem::SetItemLoreText(const FText& NewValue)
+{
+    UE_MVVM_SET_PROPERTY_VALUE(ItemLoreText, NewValue);
+}
+
+void UROPViewModelInventoryItem::SetBuffDescription(const FText& NewValue)
+{
+    UE_MVVM_SET_PROPERTY_VALUE(BuffDescription, NewValue);
+}
+
+void UROPViewModelInventoryItem::SetBuffIcon(const TSoftObjectPtr<UTexture2D>& NewValue)
+{
+    UE_MVVM_SET_PROPERTY_VALUE(BuffIcon, NewValue);
 }
 
 void UROPViewModelInventoryItem::SetIcon(const TSoftObjectPtr<UTexture2D>& NewValue)
