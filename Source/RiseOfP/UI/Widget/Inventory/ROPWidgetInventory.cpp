@@ -19,6 +19,8 @@
 #include <UI/Widget/Inventory/ROPWidgetItemInfo.h>
 #include <GlobalDefines/ROPLogDefines.h>
 
+#include "ROPWidgetInventoryCounter.h"
+
 namespace ROPInventoryWidget
 {
     static void SetShown(UWidget* Widget, bool bShown, ESlateVisibility ShownVisibility = ESlateVisibility::SelfHitTestInvisible)
@@ -366,6 +368,11 @@ void UROPWidgetInventory::RefreshSelectedItem()
 
         /* BP 기본값이 Collapsed : 고른 아이템이 있을 때만 보인다 */
         ROPInventoryWidget::SetShown(ItemInfo, SelectedItem != nullptr);
+    }
+    
+    if (HasItem_Counter)
+    {
+        HasItem_Counter->SetItem(InventoryViewModel ? InventoryViewModel->GetSelectedItem() : nullptr);
     }
 
     RefreshCounterVisibility();

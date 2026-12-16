@@ -8,6 +8,7 @@
 #include <FieldNotificationId.h>
 #include "ROPWidgetInventory.generated.h"
 
+class UROPWidgetInventoryCounter;
 class UScrollBox;
 class USizeBox;
 class UTileView;
@@ -99,7 +100,7 @@ struct FROPInventoryListGroup
  *  - ListSmall_Group / ListLarge_Group / ListWeapon_Group 와 그 안의 소제목·TileView (이름은 ListGroupNames)
  *  - UIW_NoContents : 지금 탭이 비었을 때
  *  - ItemInfo : UROPWidgetItemInfo 자식 (UIW_ItemInfo_Full)
- *  - HasItem_Counter : 지금은 보이기·숨기기만 한다 (카운터 C++ 부모를 만들 때 수량 연결)
+ *  - HasItem_Counter : 카운터 수량 연결
  *  - Btn_ItemInfo (정보 페이지 넘기기, 두 페이지 이상일 때만 보임), Btn_Back (닫기)
  *  - 탭 부품(List_Tab, Btn_Tab_LeftKey / RightKey)은 기반 창 것을 쓴다. BP 기본값 Tabs는 비워 둔다
  */
@@ -172,9 +173,9 @@ protected:
     UPROPERTY(meta = (BindWidgetOptional))
     TObjectPtr<UROPWidgetItemInfo> ItemInfo;
 
-    /* 카운터 C++ 부모를 만들면 그 타입으로 바꾼다 */
+    /* 가방/창고 수량 카운터 */
     UPROPERTY(meta = (BindWidgetOptional))
-    TObjectPtr<UWidget> HasItem_Counter;
+    TObjectPtr<UROPWidgetInventoryCounter> HasItem_Counter;
 
     UPROPERTY(meta = (BindWidgetOptional))
     TObjectPtr<UROPWidgetKeyButton> Btn_ItemInfo;

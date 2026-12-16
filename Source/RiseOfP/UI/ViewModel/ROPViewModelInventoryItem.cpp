@@ -49,6 +49,7 @@ void UROPViewModelInventoryItem::SetItemData(const UROPItemData* ItemData)
     SetCategoryTag(Info.ItemCategory);
     SetSortOrder(Info.SortOrder);
     SetStackType(Info.StackType);
+    SetMaxStackCount(FMath::Max(1, Info.MaxStackCount));
     
     /* 효과 줄 : BuffInfo 속성이 있는 아이템만 */
     const FROPItemProperty_BuffInfo* BuffInfo = ItemData->GetItemProperty<FROPItemProperty_BuffInfo>();
@@ -78,6 +79,7 @@ void UROPViewModelInventoryItem::SetQuantity(int32 NewValue)
     {
         // 변한 값을 이용해서 계산하는 다른 부분에 값이 변했음을 전달
         UE_MVVM_BROADCAST_FIELD_VALUE_CHANGED(IsDepleted);
+        UE_MVVM_BROADCAST_FIELD_VALUE_CHANGED(IsBagFull);
     }
 }
 
@@ -142,6 +144,15 @@ void UROPViewModelInventoryItem::SetStackType(EROPItemStackType NewValue)
     if (UE_MVVM_SET_PROPERTY_VALUE(StackType, NewValue))
     {
         UE_MVVM_BROADCAST_FIELD_VALUE_CHANGED(ShouldShowQuantity);
+        UE_MVVM_BROADCAST_FIELD_VALUE_CHANGED(IsBagFull);
+    }
+}
+
+void UROPViewModelInventoryItem::SetMaxStackCount(int32 NewValue)
+{
+    if (UE_MVVM_SET_PROPERTY_VALUE(MaxStackCount, NewValue))
+    {
+        UE_MVVM_BROADCAST_FIELD_VALUE_CHANGED(IsBagFull);
     }
 }
 
