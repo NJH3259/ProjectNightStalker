@@ -169,6 +169,12 @@ void UROPWidgetInventory::UnbindInventoryViewModel()
     {
         ItemInfo->SetItem(nullptr, FText::GetEmpty());
     }
+    
+    /* 카운터가 마지막 선택 아이템의 구독을 쥐고 있지 않게 푼다 */
+    if (HasItem_Counter)
+    {
+        HasItem_Counter->SetItem(nullptr);
+    }
 
     if (InventoryViewModel)
     {

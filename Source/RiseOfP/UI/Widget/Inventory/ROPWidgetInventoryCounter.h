@@ -11,7 +11,8 @@ class UROPViewModelInventoryItem;
 /**
  * 가방/창고 수량 카운터 베이스 (원작 Common/UIW_HasItem_Counter)
  *  - Text_InBag_Value    : "가방 수량 / 최대 수량"
- *  - Text_InLocker_Value : 창고 수량 (MaxStackCount를 넘겨 보관된 수량, StorageQuantity)
+ *  - Text_InLocker_Value : 창고 수량 (MaxStackCount를 넘겨 보관된 수량, StorageQuantity).
+ *                          기본 아이템은 창고에 보관할 수 없으므로 LockerUnavailableText를 보인다
  * 보일지 말지는 인벤토리 창이 ShouldShowQuantityCounter로 정한다.
  */
 UCLASS(Abstract)
@@ -41,6 +42,10 @@ protected:
     /* 가방 수량 형식 ({Count}, {Max}) */
     UPROPERTY(EditDefaultsOnly, Category = "Inventory")
         FText BagFormat = NSLOCTEXT("ROPInventory", "BagCountFormat", "{Count} / {Max}");
+    
+    /* 창고에 보관할 수 없는 아이템(기본 아이템)의 창고 칸 문구. 에디터에서 String Table 항목으로 바꿀 수 있다 */
+    UPROPERTY(EditDefaultsOnly, Category = "Inventory")
+    FText LockerUnavailableText = NSLOCTEXT("ROPInventory", "LockerUnavailable", "보관함 보관 불가");
 
 private:
     UPROPERTY(Transient)

@@ -18,6 +18,7 @@ void UROPWidgetInventoryCounter::SetItem(UROPViewModelInventoryItem* InItem)
             Item->AddFieldValueChangedDelegate(FDescriptor::Quantity, Delegate);
             Item->AddFieldValueChangedDelegate(FDescriptor::StorageQuantity, Delegate);
             Item->AddFieldValueChangedDelegate(FDescriptor::MaxStackCount, Delegate);
+            Item->AddFieldValueChangedDelegate(FDescriptor::IsBasicItem, Delegate);
         }
     }
 
@@ -56,6 +57,10 @@ void UROPWidgetInventoryCounter::Refresh()
     }
     if (Text_InLocker_Value)
     {
-        Text_InLocker_Value->SetText(FText::AsNumber(Item ? Item->GetStorageQuantity() : 0));
+        /* 기본 아이템은 창고에 보관하지 않는다 (AddItem과 같은 기준) */
+        const bool bCanStore = !Item || !Item->IsBasicItem();
+        Text_InLocker_Value->SetText(bCanStore
+            ? FText::AsNumber(Item ? Item->GetStorageQuantity() : 0)
+            : LockerUnavailableText);
     }
 }
