@@ -97,11 +97,15 @@ public:
     EROPMonsterInitialBehavior GetInitialBehavior() const { return InitialBehavior; }
 
     float GetReturnDistance() const { return ReturnDistance; }
-
+    float GetRoamRadius() const { return RoamRadius; }
 private:
     /* 복귀 거리 */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AI|Return", meta = (AllowPrivateAccess))
     float ReturnDistance = 4000.0f;
+
+    /* 배회 범위 */
+    UPROPERTY(EditAnywhere, Category = "AI|Roam", meta = (ClampMin = "0"))
+    float RoamRadius = 600.f;
 
 #pragma endregion
 
@@ -122,6 +126,10 @@ public:
     // Hurtbox 반환
     UFUNCTION(BlueprintPure, Category = "Character|Component|Hurtbox")
     UROPHurtboxComponent* GetHurtboxComponent() const { return HurtboxComponent; }
+
+    // 초기 상태 설정.
+    UFUNCTION(BlueprintCallable, Category = "Character|InitialBehavior")
+    void SetInitialBehavior(EROPMonsterInitialBehavior Behavior) { InitialBehavior = Behavior; }
     
 private:
     /* 초기 Ability 부여 및 GameplayEffect 적용 (서버) */
