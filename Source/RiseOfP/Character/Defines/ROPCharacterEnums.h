@@ -25,6 +25,16 @@ enum class EROPMovementInputFlags : uint8
     /* 전신 어빌리티(공격 등) 실행 중. Action과 같은 이유로 입력 플래그에 둔다.
        조작 중인 머신의 태그(State.UseAbility 및 하위 태그)로 켜진다. */
     UseAbility = 1 << 4,
+
+    /* 행동 불능 (기절·사망). 조작 중인 머신의 태그(State.Downed, State.Dead)로 켜진다. Action과 같은 이유로 입력 플래그에 둔다. */
+    Incapacitated = 1 << 5,
+
+    /* 이동 정지 (상호작용 등). 조작 중인 머신의 태그(State.Movement.Immobile)로 켜진다. Action과 같은 이유로 입력 플래그에 둔다. */
+    Immobile = 1 << 6,
+
+    /* 이동 입력으로 실행 중인 동작을 끝냄 (이동 허용 구간 InputWindow.Allow.Move 안에서 이동 입력이 들어온 이동에만 켜진다).
+       서버는 이 플래그가 실린 이동을 처리하기 직전에 같은 동작을 끝낸다 = 클라이언트와 같은 이동에서 걷기로 넘어간다. */
+    MoveCancel = 1 << 7,
 };
 ENUM_CLASS_FLAGS(EROPMovementInputFlags);
 
@@ -51,5 +61,53 @@ enum class EROPMovementStateFlags : uint8
 
     /* 전신 어빌리티(공격 등) 실행 중. 속도 제한은 없고, 이 상태인 동안 가드·질주 상태가 꺼진다 */
     UseAbility = 1 << 4,
+
+    /* 행동 불능 (기절·사망). 최대 속도 0, 회전 안 함, 질주·가드·포커스 상태가 꺼진다 (몽타주 루트 모션은 그대로 적용) */
+    Incapacitated = 1 << 5,
+
+    /* 이동 정지 (상호작용 등). 최대 속도 0, 회전 안 함 (몽타주 루트 모션은 그대로 적용).
+       질주·가드는 함께 붙는 State.Action으로 꺼진다 */
+    Immobile = 1 << 6,
 };
 ENUM_CLASS_FLAGS(EROPMovementStateFlags);
+
+/**
+ * 머리 위 체력바(UROPHeadTagComponent) 상태 플래그. 각 머신이 스스로 정한다(복제 안 함).
+ * 보일 이유가 하나라도 있고 숨길 이유가 하나도 없으면 보인다.
+ * (8개를 넘어 uint16 — 리플렉션이 필요 없어 UENUM이 아니다)
+ */
+enum class EROPHeadTagFlags : uint16
+{
+    None = 0,
+
+    /* [보일 이유] 체력이 줄어든 뒤 표시 시간 안 */
+    Damaged = 1 << 0,
+
+    /* [보일 이유] 이 머신의 로컬 플레이어가 잠근 대상 */
+    LockedOn = 1 << 1,
+
+    /* [보일 이유] 시험용 콘솔 ROP.Debug.HeadTagAlwaysShow */
+    DebugAlwaysShow = 1 << 2,
+
+    /* [숨길 이유] 주인 사망 (State.Dead) */
+    OwnerDead = 1 << 3,
+
+    /* [숨길 이유] 로컬 HUD가 숨겨짐 (기절·사망, 화면을 덮는 UI) */
+    HUDHidden = 1 << 4,
+
+    /* [숨길 이유] 아직 주인 ASC를 못 찾음 */
+    Unbound = 1 << 5,
+
+    /* [상태] 지금 위젯을 보이게 했음 */
+    Shown = 1 << 6,
+
+    /* [보일 이유] 항상 표시 (플레이어 이름표, 원작 조력자 E_ALWAYS) */
+    AlwaysShow = 1 << 7,
+
+    /* [숨길 이유] 이 머신이 조종하는 캐릭터 (내 머리 위에는 안 띄움) */
+    LocallyControlled = 1 << 8,
+
+    /* [숨길 이유] 로컬 카메라에서 MaxShowDistance보다 멂 */
+    TooFar = 1 << 9,
+};
+ENUM_CLASS_FLAGS(EROPHeadTagFlags);

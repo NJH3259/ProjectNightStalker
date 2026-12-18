@@ -6,10 +6,13 @@
 #include <GameplayAbilitySpecHandle.h>
 #include <GameplayPrediction.h>
 #include <StructUtils/InstancedStruct.h>
+#include <Abilities/GameplayAbilityTargetTypes.h>
+#include <Abilities/GameplayAbilityTypes.h>
 #include "ROPAbilityStructs.generated.h"
 
 class UROPGameplayAbility;
 class UGameplayEffect;
+struct FROPComboLinkExtension;
 
 USTRUCT(BlueprintType)
 struct FROPAbilityGrantInfo
@@ -47,6 +50,12 @@ public:
     /* 적용할 GameplayEffect Level */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
     float Level = 1.f;
+    
+    /* SetByCaller로 값을 받는 GE에 전달할 값
+     * 태그는 MMC가 가져다 사용할 값을 지정하기 위한 태그이다. (MMC는 지정한 태그에 대한 값만 가져다 사용한다)
+     */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta=(Categories="Data"))
+    TMap<FGameplayTag, float> SetByCallerMagnitudes;
 
 public:
     bool IsValid() const;
@@ -86,61 +95,55 @@ struct FROPPendingAbilityClientEvent
 };
 
 /**
- * 콤보 연결 조건 (몬스터용). 구간이 열렸을 때 대상과의 거리·각도·확률을 보고 이 연결로 넘어갈지 정한다.
- * 원작 LAnimNotifyState_NPCSkillLink의 SkillLinkOverride { ConditionRange, SkillDistMax, SkillRangeAngleStart/End }에 대응.
- * bEnabled가 꺼져 있으면(플레이어 연결의 기본) 조건 없이 통과한다.
+ * 서버가 받았지만 아직 발동하지 못한 클라이언트의 어빌리티 발동 요청.
+ * 정상 종료를 서버가 정하는 어빌리티(bServerDrivenEnd)가 서버에서 아직 끝나기 전에 다음 발동 요청이 먼저 도착한 경우,
+ * 그 어빌리티가 끝날 때까지 잠시 보관한다.
  */
-USTRUCT(BlueprintType)
-struct FROPComboLinkCondition
+USTRUCT()
+struct FROPPendingAbilityActivation
 {
     GENERATED_BODY()
 
-    /* 조건 사용 여부. 끄면 항상 통과 */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
-    bool bEnabled = false;
+    /* 발동할 어빌리티 */
+    UPROPERTY()
+    FGameplayAbilitySpecHandle AbilityHandle;
 
-    /* 대상까지 거리(cm, 수평) 최소 */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (EditCondition = "bEnabled", ClampMin = "0"))
-    float DistanceMin = 0.f;
+    /* 클라이언트의 발동 예측 키 */
+    UPROPERTY()
+    FPredictionKey PredictionKey;
 
-    /* 대상까지 거리(cm, 수평) 최대. 0이면 제한 없음 */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (EditCondition = "bEnabled", ClampMin = "0"))
-    float DistanceMax = 0.f;
+    /* 발동 요청과 함께 온 이벤트 데이터 (bHasEventData가 켜져 있을 때만 쓴다) */
+    UPROPERTY()
+    FGameplayEventData EventData;
 
-    /*
-     * 대상 방향 각도 범위(도). 원작 표기 그대로 몬스터 기준 시계 모양:
-     *
-     *                0 (정면)
-     *        300             60
-     *     270 (왼쪽)        90 (오른쪽)
-     *        240            120
-     *               180 (뒤)
-     *
-     * Start에서 출발해 시계 방향(오른쪽으로 도는 방향)으로 End까지가 허용 범위다.
-     *  - 300 -> 60  : 300(왼쪽 앞) -> 0(정면) -> 60(오른쪽 앞) = 정면 좌우 60도씩 (앞쪽 120도 부채꼴)
-     *  - 300 -> 150 : 300(왼쪽 앞) -> 0 -> 150(오른쪽 뒤쪽) = 왼쪽 60도, 오른쪽 150도까지
-     *  - 60 -> 300  : 오른쪽 앞에서 뒤를 돌아 왼쪽 앞까지 = 뒤쪽 240도 (숫자 순서가 다르면 다른 범위)
-     * Start와 End가 같으면 방향 제한 없음.
-     */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (EditCondition = "bEnabled", ClampMin = "0", ClampMax = "360"))
-    float AngleStart = 0.f;
+    bool bHasEventData = false;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (EditCondition = "bEnabled", ClampMin = "0", ClampMax = "360"))
-    float AngleEnd = 0.f;
+    bool bInputPressed = false;
 
-    /* 위 조건이 맞을 때 실제로 넘어갈 확률(%) */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (EditCondition = "bEnabled", ClampMin = "0", ClampMax = "100"))
-    float Chance = 100.f;
+    /* 서버가 받은 시각 (월드 시간, 초) */
+    double ReceivedTime = 0.0;
+};
 
-public:
-    /* 거리·각도 조건 (확률 제외). bEnabled가 꺼져 있으면 true */
-    bool IsTargetInRange(const FVector& SelfLocation, const FRotator& SelfRotation, const FVector& TargetLocation) const;
+/**
+ * 회피 중 다시 회피 / 구르기를 요청할 때 조작 중인 클라이언트가 서버로 보내는 내용.
+ * (방향 값의 뜻은 아래 EROPDodgeDirection. 서버는 범위와 구간을 스스로 확인한다)
+ */
+USTRUCT()
+struct FROPDodgeChainPayload
+{
+    GENERATED_BODY()
 
-    /* 확률 굴림. bEnabled가 꺼져 있으면 true */
-    bool RollChance() const;
+    /* 이어 갈 회피 방향 (EROPDodgeDirection 값) */
+    UPROPERTY()
+    uint8 Direction = 0;
 
-    /* 정면 기준 시계 방향 각도(0~360)가 [AngleStart -> AngleEnd] 범위 안인지 */
-    bool IsAngleInRange(float ClockwiseAngle) const;
+    /* 입력 방향 (월드 Yaw, 도). 입력 방향으로 돌아서는 회피에서만 쓴다 */
+    UPROPERTY()
+    float Yaw = 0.f;
+
+    /* 클라이언트 기준 몇 번째 이어 가기인지 (0부터). 서버 값과 다르면 서로 다른 단계에 있다는 뜻이므로 거부한다 */
+    UPROPERTY()
+    int32 ChainCount = 0;
 };
 
 /* 콤보 동작 하나에서 다음 동작으로 가는 연결 */
@@ -149,7 +152,12 @@ struct FROPComboLink
 {
     GENERATED_BODY()
 
-    /* 이 입력이 들어오면 (플레이어 : 입력 태그, 몬스터 : 비워 둔다 = 입력 없이 구간이 열릴 때 조건으로 판정) */
+    /* 꺼 두면 이 연결은 없는 것으로 친다 (찾기·판정에서 건너뛴다). 지우지 않고 남겨 두고 싶은 연결에 쓴다.
+       (원작 연결 노티파이의 Enabled. 원작에서 꺼져 있던 연결은 꺼진 채로 옮겨 둔다) */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
+    bool bEnabled = true;
+
+    /* 이 입력이 들어오면 (플레이어 : 입력 태그, 몬스터 : 비워 둔다 = 입력 없이 구간이 열릴 때 Extension의 조건으로 판정) */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (Categories = "Input.Ability"))
     FGameplayTag InputTag;
 
@@ -166,9 +174,9 @@ struct FROPComboLink
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
     FName StartSection;
 
-    /* 넘어가기 위한 대상 조건 (몬스터용, 플레이어는 꺼 둔다) */
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
-    FROPComboLinkCondition Condition;
+    /* 확장 데이터 (없어도 된다). 플레이어 연결은 비워 두고, 몬스터 연결은 FROPMonsterComboLinkExtension을 넣는다 */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, meta = (ExcludeBaseStruct))
+    TInstancedStruct<FROPComboLinkExtension> Extension;
 };
 
 /* 콤보 동작 하나의 연결 목록(TMap Value 감싸기 용도) */
@@ -244,4 +252,80 @@ struct FROPComboAdvancePayload
     /* 클라이언트 기준 몇 번째 넘김인지 (0부터). 서버 값과 다르면 서로 다른 단계에 있다는 뜻이므로 거부한다 */
     UPROPERTY()
     int32 AdvanceCount = 0;
+};
+
+/* 회피 방향. 발동하는 순간 조작 중인 클라이언트가 정해서 발동 요청에 실어 보낸다 (FROPGameplayAbilityTargetData_Dodge) */
+UENUM()
+enum class EROPDodgeDirection : uint8
+{
+    /* 타겟잠금 아님 : 입력 방향으로 돌아서 앞으로 */
+    FreeForward,
+    /* 타겟잠금 아님 : 입력 없음 → 지금 방향 그대로 뒤로 */
+    FreeBack,
+    /* 타겟잠금 중 : 대상을 본 채 앞 / 뒤 / 왼쪽 / 오른쪽 (입력 없음 = 뒤) */
+    LockForward,
+    LockBack,
+    LockLeft,
+    LockRight,
+    /* 연속 회피(구르기) : 대시의 구르기 구간에서 다시 눌렀을 때. 입력 방향으로 돌아서 앞으로 / 입력 없음 → 뒤로 */
+    RollForward,
+    RollBack,
+
+    /* 새 방향은 이 위에 추가한다 (값이 네트워크로 전달되므로 중간에 끼워 넣지 않는다) */
+    Count UMETA(Hidden)
+};
+
+/**
+ * 회피 발동 요청에 실어 보내는 내용 (UROPGA_Dodge).
+ * 입력으로 발동할 때 이벤트 데이터의 TargetData에 담겨 발동 요청과 같은 RPC로 서버에 전달된다
+ * (UROPGameplayAbility::FillActivationEventData → ActivateAbility의 TriggerEventData->TargetData).
+ *
+ * TargetData로 네트워크를 건너려면 아래 세 가지가 모두 있어야 한다. (엔진 FGameplayAbilityTargetDataHandle::NetSerialize)
+ *  - GetScriptStruct 재정의 : 없으면 부모 타입으로 인식되어 필드가 전달되지 않는다.
+ *  - NetSerialize          : 없으면 직렬화할 때 Fatal 로그로 종료된다.
+ *  - TStructOpsTypeTraits의 WithNetSerializer
+ * 구조체 타입 등록은 엔진이 시작할 때 FGameplayAbilityTargetData의 자식 구조체를 모두 찾아 자동으로 한다.
+ */
+USTRUCT()
+struct FROPGameplayAbilityTargetData_Dodge : public FGameplayAbilityTargetData
+{
+    GENERATED_BODY()
+
+    /* 회피 방향 */
+    UPROPERTY()
+    EROPDodgeDirection Direction = EROPDodgeDirection::FreeBack;
+
+    /* 입력 방향 (월드 Yaw, 도). FreeForward에서만 쓴다 */
+    UPROPERTY()
+    float Yaw = 0.f;
+
+public:
+    virtual UScriptStruct* GetScriptStruct() const override
+    {
+        return FROPGameplayAbilityTargetData_Dodge::StaticStruct();
+    }
+
+    bool NetSerialize(FArchive& Ar, class UPackageMap* Map, bool& bOutSuccess)
+    {
+        uint8 DirectionValue = static_cast<uint8>(Direction);
+        Ar << DirectionValue;
+        Ar << Yaw;
+
+        if (Ar.IsLoading())
+        {
+            Direction = static_cast<EROPDodgeDirection>(DirectionValue);
+        }
+
+        bOutSuccess = true;
+        return true;
+    }
+};
+
+template<>
+struct TStructOpsTypeTraits<FROPGameplayAbilityTargetData_Dodge> : public TStructOpsTypeTraitsBase2<FROPGameplayAbilityTargetData_Dodge>
+{
+    enum
+    {
+        WithNetSerializer = true
+    };
 };

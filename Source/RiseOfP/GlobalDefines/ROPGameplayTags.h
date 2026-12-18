@@ -13,30 +13,69 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Native);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Native_Move);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Native_Look);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Native_QuickSlot_Upper);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Native_QuickSlot_Lower);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Native_GameMenu);
 
     /* Ability 입력들 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_Sprint);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_SwitchWeapon);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_Guard);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_Dodge);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_Attack_Light);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_Attack_Heavy);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_QuickSlot_Use);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_TargetLock);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_TargetLock_Switch);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_Interact);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_SelfRevive);
 #pragma endregion
 
 #pragma region [Monster]
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Monster);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Monster_Ability);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Monster_Ability_BasicAttack);
+
+    /* 몬스터 스킬 세트의 후보 목록 이름 (UROPMonsterSkillSetData::Lists 키) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Monster_SkillList);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Monster_SkillList_Normal);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Monster_SkillList_Special);
 #pragma endregion
 
 #pragma region [Ability]
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability);
-    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Sprint);
-    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_SwitchWeapon);
-    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Guard);
-    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Attack);
-    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Attack_Combo);
+    /* 행동 : 캐릭터가 스스로 하는 것. 기절·사망·피격 등 Reaction이 통째로 취소·차단한다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Sprint);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_SwitchWeapon);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Guard);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Attack);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Attack_Combo);
+    /* 회피(대시) (UROPGA_Dodge) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Dodge);
+    /* 상호작용 어빌리티 (실행 중 State.Action.Interact). 종류별 하위 태그 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Interact);
+    /* 기절한 동료 소생 (살려 주는 쪽) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Interact_Revive);
+    /* 별바라기 사용 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Interact_Stargazer);
+    /* 몬스터 등장(UROPGA_MonsterOpening) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_MonsterOpening);
+    /* 퀵슬롯 아이템 사용(UROPGA_QuickSlotUse) : 기절 / 소생 / 상호작용이 끊고 막도록 Ability.Action 아래에 둔다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Item);
+
+    /* 모드 : 켜 두는 상태. 행동과 따로 끊을지 정한다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Mode);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Mode_TargetLock);
+
+    /* 반응 : 몸에 일어나는 일. Action을 끊는 쪽 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_HealthDepleted);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_Revived);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_Death);
+    /* 기절 중 스스로 일어나기 (기절 상태에서 발동하므로 Action이 아니라 Reaction 아래) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_SelfRevive);
 #pragma endregion
 
 #pragma region [State]
@@ -46,13 +85,46 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Sprint_Block);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Sprint_Block_Exhausted);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Sprint_Sprinting);
+    /* 스태미나 자연 회복 정지 (몽타주의 "Stamina Regen Block (ROP)" 구간 동안 콤보 어빌리티가 적용하는 GE_StaminaRegenBlock이 부여한다. GE_StaminaRegen이 이 태그가 있으면 멈춘다) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Stamina);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Stamina_RegenBlock);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Guard);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Guard_InputPress);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Guard_Guarding);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Action);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Action_WeaponSwitch);
+    /* 상호작용 중. State.Action 아래라 공격·무기 교체가 막히고 질주·가드 상태가 꺼진다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Action_Interact);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Action_Item);
+    /* 이동 제한 상태. Immobile = 이동·회전 불가 (이동 컴포넌트가 감시) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Movement);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Movement_Immobile);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_UseAbility);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_UseAbility_Attack);
+    /* 회피 중 (UROPGA_Dodge 실행 중, ActivationOwnedTags). State.UseAbility 아래라 가드 / 질주 상태가 꺼진다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_UseAbility_Dodge);
+    /* 무적 (서버가 GE로 부여, 모든 클라이언트에 복제). 피격 판정이 맞는 순간에 본다.
+       종류별 하위 태그 : Dodge = 회피 몽타주의 무적 구간 (타격 데이터의 bIgnoreDodge가 무시할 수 있는 무적).
+       임시 이름 : 판정 담당과 합의되면 바꾼다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Invulnerable);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Invulnerable_Dodge);
+    /* 뒤로 회피하는 중 (잠금 없는 뒤 대시, 뒤 구르기). 회피 -> 공격의 시작 동작을 고를 때 쓴다 (원작 E_BACK_DASH) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Dodge_Back);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_TargetLock);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Downed);
+    /* 기절 몽타주가 끝나 자리 잡음 (로컬 루즈 태그, 서버·조작 중인 클라이언트 각각). 이때부터 셀프 소생 가능. 기절이 끝나면 뗀다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Downed_Settled);
+    /* 동료가 일으키는 중 (서버가 소생 Ability 동안 기절한 쪽 ASC에 붙이고 모두에게 복제). 셀프 소생·다른 동료의 소생을 막는다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Downed_BeingRevived);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Dead);
+    /* 몬스터 등장 중 (UROPGA_MonsterOpening 실행 중, ActivationOwnedTags) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Opening);
+    /* 쓰러진 방향 (체력 0 처리 Ability가 정한다). 몽타주 접미사 : Front = _F(앞에서 맞아 위를 보고 쓰러짐), Back = _B(엎드려 쓰러짐).
+       기절 중 ASC에 붙고(소생 Ability가 읽고 뗀다), 사망 이벤트의 TargetTags에도 실린다.
+       State.Downed 아래에 두지 않는다 (State.Downed 부모 검사에 걸려 일어난 뒤에도 기절로 판정되기 때문) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_FallDirection);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_FallDirection_Front);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_FallDirection_Back);
 #pragma endregion
 
 #pragma region [InputWindow]
@@ -64,6 +136,24 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_Attack_Heavy);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_Attack_Charge);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_Link);
+    /* 회피(대시) 입력 적용 구간 (원작 ApplyInput_Dash). 이 구간이 열려 있으면 실행 중인 동작을 끊고 회피할 수 있다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_Dodge);
+    /* 연속 회피(구르기) 입력 적용 구간 (원작 ApplyInput_DoubleDash). 대시 초반의 짧은 구간. 이때 회피를 누르면 구르기로 이어진다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_DoubleDodge);
+    /* 이동 허용 구간 (원작 AllowInput_Move). 이 구간이 열려 있을 때 이동 입력이 있으면 실행 중인 동작을 끝내고 평소 이동으로 돌아간다.
+       (넘어갈 다음 동작이 없다는 점이 Apply 구간과 다르다. UROPCharacterMovementComponent의 Move Cancel 참고) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Allow);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Allow_Move);
+#pragma endregion
+
+#pragma region [DefenseWindow]
+    /* 방어 구간의 종류. InputWindow와 같이 ASC에 붙지 않고 구간을 구분하는 이름으로만 쓴다.
+       몽타주의 방어 구간 노티파이(UROPAnimNotifyState_DefenseWindow)에 지정하고,
+       서버의 방어 구간 기록(UROPDefenseWindowComponent)이 이 태그로 구간을 남긴다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(DefenseWindow);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(DefenseWindow_Dodge);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(DefenseWindow_Guard);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(DefenseWindow_Parry);
 #pragma endregion
 
 #pragma region [Data]
@@ -78,6 +168,10 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Player_Fable);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Monster);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Monster_GroggyGauge);
+    /* 피해량 (피해 GE의 SetByCaller) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Damage);
+    /* 회복량 비율 -> 최대 체력 비율 (회복 GE의 SetByCaller) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_HealRatio);
 #pragma endregion
 
 #pragma region [Event]
@@ -90,19 +184,67 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Movement_SprintEnd);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Movement_GuardStart);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Movement_GuardEnd);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Health);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Health_Depleted);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Death);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Revive);
+    /* 기절 몽타주 끝 노티파이가 보낸다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Downed_Settled);
 
     /* 어빌리티 실행 중 조작 중인 클라이언트가 서버의 같은 어빌리티로 보내는 이벤트 (SendClientEventToServer) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Combo);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Combo_Advance);
+    /* 회피 중 다시 회피 / 구르기 요청 (조작 중인 클라이언트 -> 서버의 같은 어빌리티. FROPDodgeChainPayload) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Dodge_Chain);
+    /* 별바라기 사용을 끝냄 (조작 중인 클라이언트 → 서버의 UROPGA_UseStargazer) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Stargazer_Close);
+    /* 별바라기에서 고른 지역으로 출발 준비를 요청 (조작 중인 클라이언트 → 서버의 UROPGA_UseStargazer. Payload = FROPTravelDestinationId) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Stargazer_Depart);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Item);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Item_UseItem);
     /* 몬스터 스킬(콤보) 발동 이벤트 (UROPGA_MonsterComboAttack의 트리거). 데이터 : Target = 대상, TargetData = 시작 동작 이름 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_MonsterSkill);
+    /* 몬스터 등장 Ability 발동 (MakeOpeningEventData : OptionalObject = 등장 몽타주, Target = 이미 있는 대상) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_MonsterOpening);
 
     /* 몽타주의 입력 구간 노티파이(UROPAnimNotifyState_InputWindow)가 구간이 열리고 닫힐 때 보내는 이벤트.
        어떤 구간인지는 이벤트 데이터의 InstigatorTags(InputWindow.*), 보낸 몽타주는 OptionalObject로 온다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_InputWindow);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_InputWindow_Open);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_InputWindow_Close);
+
+    /* 상호작용 이벤트. 상호작용 대상(IROPInteractableInterface)이 돌려주는 태그이자 실제 상호작용 어빌리티의 트리거.
+       이벤트 데이터 : Instigator = 상호작용하는 캐릭터, Target = 상호작용 대상 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Interact);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Interact_Revive);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Interact_Stargazer);
+    /* 출발 준비 중 : 시작한 플레이어가 별바라기를 다시 사용하면 출발을 취소한다 (하위 태그라 같은 사용 Ability가 발동한다) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Interact_Stargazer_CancelDeparture);
+
+    /* AI 이벤트 (몬스터 ASC에 보낸다).
+       Opening.Wake = 등장 대기 중인 몬스터를 깨운다 (대상 발견·피격 등). Event.Ability.MonsterOpening 아래에 두지 않는다
+       (이벤트 발동 Ability는 상위 태그로 올라가며 찾으므로 깨우기 이벤트가 등장 Ability를 새로 발동시킬 수 있다) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_AI);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_AI_Opening);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_AI_Opening_Wake);
+
+    /* 소켓 도형 공격 판정 노티파이(ROPAnimNotifyState_HitCheck)가 서버에서 구간 시작과 끝에 보내는 이벤트
+       노티파이는 OptionalObject, 메시 컴포넌트는 OptionalObject2
+       히트 태스크는 Event.HitCheck(부모) 하나로 Open / Close를 같이 받음 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_HitCheck);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_HitCheck_Open);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_HitCheck_Close);
+
+    /* 스태미나 회복 정지 구간 (UROPAnimNotifyState_StaminaRegenBlock, 서버) : OptionalObject = 보낸 몽타주 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_StaminaRegenBlock);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_StaminaRegenBlock_Open);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_StaminaRegenBlock_Close);
+
+    /* 방어 구간 (UROPAnimNotifyState_DefenseWindow) : 구간 종류는 InstigatorTags(DefenseWindow.*), 보낸 몽타주는 OptionalObject */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_DefenseWindow);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_DefenseWindow_Open);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_DefenseWindow_Close);
 #pragma endregion
 
 #pragma region [Item]
@@ -112,13 +254,60 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Categories_Equipment_Weapon);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Categories_Equipment_LegionArm);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Categories_Consumable);
-    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Categories_Consumable_PulseCell);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Categories_Consumable_Basic);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Categories_Consumable_Basic_PulseCell);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Categories_Consumable_Basic_Grinder);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Categories_Consumable_Throwable);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Categories_Consumable_General);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Categories_Consumable_Ergo);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_Weapons);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_Weapons_1);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_Weapons_2);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_WeaponSub);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_LegionArm);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_LegionArm_1);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_QuickSlots);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_QuickSlots_UpperSlots);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_QuickSlots_UpperSlots_1);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_QuickSlots_UpperSlots_2);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_QuickSlots_UpperSlots_3);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_QuickSlots_LowerSlots);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_QuickSlots_LowerSlots_1);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_QuickSlots_LowerSlots_2);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_QuickSlots_LowerSlots_3);
 #pragma endregion
 
+#pragma region [Damage]
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Type);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Type_Physical);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Type_Physical_Slash);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Type_Physical_Strike);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Type_Physical_Pierce);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Type_Element);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Type_Element_Fire);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Type_Element_Electric);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Type_Element_Acid);
+#pragma endregion
+
+#pragma region [UI]
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(UI);
+    /* 메뉴 항목. 메뉴 종류(별바라기, NPC 등)별 하위 태그 아래에 항목을 둔다. 메뉴에서 고르면 이 태그가 전달된다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(UI_Menu);
+    /* 별바라기 메뉴 항목 (AROPStargazer::MenuEntries의 ActionTag) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(UI_Menu_Stargazer);
+    /* 다른 지역으로 이동한다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(UI_Menu_Stargazer_Travel);
+#pragma endregion
+
+#pragma region [HitZone]
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(HitZone);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(HitZone_Part);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(HitZone_Part_Head);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(HitZone_Part_Torso);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(HitZone_Part_Arm);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(HitZone_Part_Leg);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(HitZone_Part_WeakPoint);
+#pragma endregion
 }

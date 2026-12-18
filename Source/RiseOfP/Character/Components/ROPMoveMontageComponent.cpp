@@ -7,6 +7,7 @@
 #include <GameFramework/Character.h>
 #include <MotionWarpingComponent.h>
 #include <Net/UnrealNetwork.h>
+#include <FunctionLibrary/ROPGameplayFunctionLibrary.h>
 
 UROPMoveMontageComponent::UROPMoveMontageComponent()
 {
@@ -211,11 +212,14 @@ void UROPMoveMontageComponent::OnRep_MoveMontageInfo(const FROPMoveMontageRepInf
     {
         StopMoveMontageLocal(OldInfo.Montage, OldInfo.StopBlendOutTime);
     }
-
     if (MoveMontageInfo.Montage)
     {
-        ApplyMoveMontage(MoveMontageInfo);
+        if (!ApplyMoveMontage(MoveMontageInfo))
+        {
+            return;
+        }
     }
+
 }
 
 bool UROPMoveMontageComponent::ApplyMoveMontage(const FROPMoveMontageRepInfo& Info)
@@ -237,6 +241,7 @@ bool UROPMoveMontageComponent::ApplyMoveMontage(const FROPMoveMontageRepInfo& In
     {
         return false;
     }
+    
 
     /* 끊김은 서버만 감지한다 (클라이언트는 서버가 정보를 비우면 따라서 멈춤) */
     if (HasAuthority())
@@ -308,8 +313,7 @@ UAnimInstance* UROPMoveMontageComponent::GetAnimInstance() const
 
 UMotionWarpingComponent* UROPMoveMontageComponent::GetMotionWarpingComponent() const
 {
-    const AActor* Owner = GetOwner();
-    return Owner ? Owner->FindComponentByClass<UMotionWarpingComponent>() : nullptr;
+    return UROPGameplayFunctionLibrary::GetMotionWarpingComponent(GetOwner());
 }
 
 bool UROPMoveMontageComponent::HasAuthority() const

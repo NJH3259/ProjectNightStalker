@@ -14,6 +14,16 @@
 #include <GlobalDefines/ROPGameplayTags.h>
 #include <GlobalDefines/ROPLogDefines.h>
 
+namespace ROPInventory
+{
+    /* 기본 아이템인지 (Item.Categories.Consumable.Basic 하위).
+     * 기본 아이템은 수량 0이어도 항목을 유지하고, 창고에 보관하지 않는다 */
+    static bool IsBasicItem(const FROPItemBasicInfo& BasicInfo)
+    {
+        return BasicInfo.ItemCategory.MatchesTag(ROPGameplayTags::Item_Categories_Consumable_Basic);
+    }
+}
+
 /* 콘솔 명령 : 명령을 입력한 월드의 모든 PlayerState 인벤토리를 로그로 출력 (클라이언트는 자기 것만 내용이 있다) */
 static FAutoConsoleCommandWithWorld GROPDumpInventoryCommand(
     TEXT("ROP.DumpInventory"),
@@ -46,6 +56,9 @@ UROPInventoryManagerComponent::UROPInventoryManagerComponent()
 
     PrimaryComponentTick.bCanEverTick = false;
     SetIsReplicatedByDefault(true);
+    
+    QuickSlotRootTag = ROPGameplayTags::Item_EquipmentSlots_QuickSlots;
+    InitialQuickSlotGroup = ROPGameplayTags::Item_EquipmentSlots_QuickSlots_UpperSlots;
 }
 
 void UROPInventoryManagerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -55,6 +68,7 @@ void UROPInventoryManagerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeP
     /* 인벤토리는 소유 클라이언트에게만 복제한다 */
     DOREPLIFETIME_CONDITION(ThisClass, InventoryList, COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(ThisClass, ActiveSlots, COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(ThisClass, QuickSlotRequestId, COND_OwnerOnly);
 }
 
 void UROPInventoryManagerComponent::BeginPlay()
@@ -85,45 +99,86 @@ int32 UROPInventoryManagerComponent::AddItem(const FPrimaryAssetId& ItemId, int3
         return 0;
     }
 
-    const int32 MaxStackCount = FMath::Max(1, ItemData->GetBasicInfo().MaxStackCount);
-    int32 Remaining = Quantity;
+    const FROPItemBasicInfo& BasicInfo = ItemData->GetBasicInfo();
 
-    /* 기존 항목에 중첩 가능한 만큼 채우기 */
-    for (FROPInventoryEntry& Entry : InventoryList.Entries)
+    /* 새 항목 생성 (서버: 복제 표시 + 추가 통지) */
+    auto AddNewEntry = [this, &ItemId](int32 BagQuantity, int32 StorageQuantity)
     {
-        if (Remaining <= 0)
-        {
-            break;
-        }
-
-        if (Entry.ItemId != ItemId || Entry.Quantity >= MaxStackCount)
-        {
-            continue;
-        }
-
-        const int32 AddCount = FMath::Min(Remaining, MaxStackCount - Entry.Quantity);
-        Entry.Quantity += AddCount;
-        Remaining -= AddCount;
-
-        MarkEntryChanged(Entry);
-    }
-
-    /* 남은 수량은 새 항목으로 */
-    while (Remaining > 0)
-    {
-        const int32 AddCount = FMath::Min(Remaining, MaxStackCount);
-        Remaining -= AddCount;
-
         FROPInventoryEntry& NewEntry = InventoryList.Entries.AddDefaulted_GetRef();
         NewEntry.EntryId = FGuid::NewGuid();
         NewEntry.ItemId = ItemId;
-        NewEntry.Quantity = AddCount;
+        NewEntry.Quantity = BagQuantity;
+        NewEntry.StorageQuantity = StorageQuantity;
 
         InventoryList.MarkItemDirty(NewEntry);
         HandleEntryAdded(NewEntry);
-    }
+    };
 
-    return Quantity;
+    switch (BasicInfo.StackType)
+    {
+        case EROPItemStackType::Instance:
+        {
+            /* 개체별 : 하나마다 새 항목. 창고로 가지 않는다 */
+            for (int32 Count = 0; Count < Quantity; ++Count)
+            {
+                AddNewEntry(1, 0);
+            }
+    
+            return Quantity;
+        }
+    
+        case EROPItemStackType::Unique:
+        {
+            /* 단일 보유 : 이미 있으면 추가하지 않는다 (재사용 아이템은 수량이 줄지 않으므로 항상 1) */
+            if (FindEntryByItemId(ItemId))
+            {
+                return 0;
+            }
+    
+            AddNewEntry(1, 0);
+            return 1;
+        }
+    
+    case EROPItemStackType::Stackable:
+    default:
+        {
+            /* 겹침 : 가방 항목은 ItemId당 하나. 최대치까지 가방에, 남는 수량은 같은 항목의 창고 수량으로.
+               기본 아이템은 창고에 보관하지 않는다 : 가방에 들어가지 않는 수량은 버린다 (정상 획득으로는 생기지 않는 방어) */
+            const int32 MaxStackCount = FMath::Max(1, BasicInfo.MaxStackCount);
+            const bool bCanStore = !ROPInventory::IsBasicItem(BasicInfo);
+
+            FROPInventoryEntry* Entry = FindEntryByItemIdMutable(ItemId);
+
+            /* 가방에 남은 자리 (항목이 없으면 최대치 전부, 최대치가 줄어 이미 넘친 경우는 0) */
+            const int32 CurrentBag = Entry ? Entry->Quantity : 0;
+            const int32 BagCount = FMath::Clamp(MaxStackCount - CurrentBag, 0, Quantity);
+            const int32 StorageCount = bCanStore ? Quantity - BagCount : 0;
+            const int32 AddedCount = BagCount + StorageCount;
+
+            if (AddedCount < Quantity)
+            {
+                UE_LOG(LogROPItem, Warning, TEXT("[%s] %s : 창고에 보관할 수 없는 아이템이 최대 수량(%d)을 넘어 %d개를 버렸습니다"),
+                    ANSI_TO_TCHAR(__FUNCTION__), *ItemId.ToString(), MaxStackCount, Quantity - AddedCount);
+            }
+
+            if (AddedCount <= 0)
+            {
+                return 0;
+            }
+
+            if (!Entry)
+            {
+                AddNewEntry(BagCount, StorageCount);
+                return AddedCount;
+            }
+
+            Entry->Quantity += BagCount;
+            Entry->StorageQuantity += StorageCount;
+
+            MarkEntryChanged(*Entry);
+            return AddedCount;
+        }
+    }
 }
 
 int32 UROPInventoryManagerComponent::RemoveItem(const FGuid& EntryId, int32 Quantity)
@@ -148,7 +203,15 @@ int32 UROPInventoryManagerComponent::RemoveItem(const FGuid& EntryId, int32 Quan
         return RemoveCount;
     }
 
-    /* 수량이 0이면 항목 제거. 장착 중이면 먼저 해제 */
+    /* 수량이 남았거나, 0이어도 남겨야 하는 항목(창고 수량 / 기본 아이템)은 값만 갱신.
+       장착도 유지한다 → 벨트에 흐리게 남고, 다시 얻으면 같은 칸에 채워진다 */
+    if (Entry->Quantity > 0 || ShouldKeepEmptyEntry(*Entry))
+    {
+        MarkEntryChanged(*Entry);
+        return RemoveCount;
+    }
+    
+    /* 가방과 창고 모두 0이고 기본 아이템도 아니면 항목 제거. 장착 중이면 먼저 해제 */
     if (Entry->IsEquipped())
     {
         UnequipItem(Entry->EquippedSlotTag);
@@ -310,6 +373,122 @@ bool UROPInventoryManagerComponent::SwitchToNextSlot(const FGameplayTag& GroupTa
     const FGameplayTag NextSlotTag = FindNextSlot(GroupTag);
     return NextSlotTag.IsValid() ? SetActiveSlot(NextSlotTag) : false;
 }
+
+bool UROPInventoryManagerComponent::UseItem(const FGuid& EntryId, int32 Quantity)
+{
+    /* 퀵슬롯 루트 아래 슬롯에 장착되고 수량이 충분한 항목인지 (선택 / 활성 여부는 보지 않는다).
+       장착하지 않은 항목은 EquippedSlotTag가 빈 태그라 MatchesTag가 false */
+    const FROPInventoryEntry* Entry = FindEntry(EntryId);
+    if (!HasAuthority() || !Entry || Quantity <= 0 || Entry->Quantity < Quantity
+        || !Entry->EquippedSlotTag.MatchesTag(QuickSlotRootTag))
+    {
+        return false;
+    }
+
+    const UROPItemData* ItemData = LoadItemData(Entry->ItemId);
+    
+    /* 사용 순간 효과 (회복 등) */
+    ItemEffectApplier.ApplyInstant(GetOwnerAbilitySystemComponent(), ItemData, EROPItemPropertyTrigger::OnUse);
+
+    if (!IsItemConsumedOnUse(ItemData))
+    {
+        return true;
+    }
+    
+    /* 수량 감소. 0이 되면 장착 해제 후 항목 제거 (Entry는 이 뒤로 무효일 수 있으므로 묶음을 먼저 꺼낸다) */
+    const FGameplayTag GroupTag = GetSlotGroupTag(Entry->EquippedSlotTag);
+    RemoveItem(EntryId, Quantity);
+
+    /* 6 : 활성 슬롯이 비었으면 묶음 안 다음 아이템으로. 다음이 없으면 빈 슬롯 그대로 (5) */
+    if (!GetActiveEntry(GroupTag))
+    {
+        SwitchToNextSlot(GroupTag);
+    }
+
+    return true;
+}
+
+bool UROPInventoryManagerComponent::BeginUseItem(const FGuid& EntryId)
+{
+    const FROPInventoryEntry* Entry = FindEntry(EntryId);
+    if (!HasAuthority() || !Entry || Entry->Quantity <= 0
+        || !Entry->EquippedSlotTag.MatchesTag(QuickSlotRootTag))
+    {
+        return false;
+    }
+
+    /* OnUse 효과를 지속 적용 (Infinite + Period GE 등). 핸들은 항목별로 보관했다가 EndUseItem에서 제거한다 */
+    ItemEffectApplier.Apply(GetOwnerAbilitySystemComponent(), EntryId, LoadItemData(Entry->ItemId), EROPItemPropertyTrigger::OnUse);
+
+    return true;
+}
+
+void UROPInventoryManagerComponent::EndUseItem(const FGuid& EntryId, bool bConsume)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    /* 사용 중에 해제 / 제거됐으면 HandleUnequipped에서 이미 걷혔다 (Remove는 없으면 아무것도 안 한다) */
+    ItemEffectApplier.Remove(GetOwnerAbilitySystemComponent(), EntryId, EROPItemPropertyTrigger::OnUse);
+
+    const FROPInventoryEntry* Entry = FindEntry(EntryId);
+    if (!bConsume || !Entry)
+    {
+        return;
+    }
+    
+    const UROPItemData* ItemData = LoadItemData(Entry->ItemId);
+    if (!IsItemConsumedOnUse(ItemData))
+    {
+        return;
+    }
+
+
+    /* UseItem과 같은 순서 : 묶음을 먼저 꺼내고 → 소모 → 활성 슬롯이 비었으면 다음 아이템으로 */
+    const FGameplayTag GroupTag = GetSlotGroupTag(Entry->EquippedSlotTag);
+    RemoveItem(EntryId, 1);
+
+    if (!GetActiveEntry(GroupTag))
+    {
+        SwitchToNextSlot(GroupTag);
+    }
+}
+
+bool UROPInventoryManagerComponent::SwitchQuickSlotGroup(const FGameplayTag& GroupTag)
+{
+    /* 퀵슬롯 묶음(루트의 바로 아래)인지. 빈 태그면 GetSlotGroupTag도 빈 태그라 false */
+    if (!HasAuthority() || !GetSlotGroupTag(GroupTag).MatchesTagExact(QuickSlotRootTag))
+    {
+        return false;
+    }
+
+    /* 이미 선택된 묶음 → 묶음 안 다음 장착 슬롯 (빈 슬롯은 FindNextSlot이 건너뛴다) */
+    if (GetActiveSlot(QuickSlotRootTag).MatchesTagExact(GroupTag))
+    {
+        return SwitchToNextSlot(GroupTag);
+    }
+
+    /* 다른 묶음 → ActiveSlots의 퀵슬롯 루트 항목 = 선택 묶음. 하위 묶음의 활성 슬롯(마지막으로 보던 슬롯)은 그대로다.
+       SetActiveSlot은 EquipmentSlots에 있는 슬롯만 받고 장착 효과 / 장비 액터를 다루므로 쓰지 않고 직접 넣는다
+       그 묶음의 슬롯이 비어 있으면 빈 슬롯으로 보이고 사용 어빌리티는 발동하지 않는다 */
+    FROPActiveEquipmentSlot* SelectionSlot = ActiveSlots.FindByPredicate([this](const FROPActiveEquipmentSlot& Item)
+    {
+        return Item.GroupTag.MatchesTagExact(QuickSlotRootTag);
+    });
+
+    if (!SelectionSlot)
+    {
+        SelectionSlot = &ActiveSlots.AddDefaulted_GetRef();
+        SelectionSlot->GroupTag = QuickSlotRootTag;
+    }
+
+    SelectionSlot->SlotTag = GroupTag;
+    SetSelectedQuickSlotGroup(GroupTag);
+
+    return true;
+}
 #pragma endregion
 
 #pragma region[Client Request Functions]
@@ -337,6 +516,57 @@ void UROPInventoryManagerComponent::RequestUnequipItem(const FGameplayTag& SlotT
     }
 }
 
+void UROPInventoryManagerComponent::RequestSwitchQuickSlotGroup(const FGameplayTag& GroupTag)
+{
+    if (!GetSlotGroupTag(GroupTag).MatchesTagExact(QuickSlotRootTag))
+    {
+        return;
+    }
+
+    /* 권한이 있으면(Standalone / 리슨 서버 호스트) 바로 적용. 예측 / 요청 번호 / 응답 대기는 필요 없다 */
+    if (HasAuthority())
+    {
+        SwitchQuickSlotGroup(GroupTag);
+        return;
+    }
+
+    /* 첫 복제 전 (서버의 선택 묶음을 아직 모른다) */
+    if (!SelectedQuickSlotGroup.IsValid())
+    {
+        return;
+    }
+
+    /* 소유 연결이 아직 없으면 RPC가 버려져 응답이 영원히 오지 않는다 */
+    if (!GetOwner() || !GetOwner()->GetNetConnection())
+    {
+        return;
+    }
+
+    /* 서버도 같은 규칙으로 판단한다 (요청은 보낸 순서대로 처리되므로 서버의 선택 묶음도 이 시점에 같다) */
+    const bool bSwitchSlotInGroup = SelectedQuickSlotGroup.MatchesTagExact(GroupTag);
+
+    /* 묶음 안에 넘어갈 장착 슬롯이 없으면 요청하지 않는다 */
+    if (bSwitchSlotInGroup && !FindNextSlot(GroupTag).IsValid())
+    {
+        return;
+    }
+
+    ++LastQuickSlotRequestId;
+
+    if (bSwitchSlotInGroup)
+    {
+        /* 활성 슬롯은 서버 권한이라 예측하지 않는다. 응답이 올 때까지 사용을 막는다 */
+        bQuickSlotSwitchPending = true;
+    }
+    else
+    {
+        /* 묶음 선택은 예측 반영 (선택할 묶음 자체를 보내므로 어긋나도 응답에서 맞춰진다) */
+        SetSelectedQuickSlotGroup(GroupTag);
+    }
+
+    ServerRequestSwitchQuickSlotGroup(GroupTag, LastQuickSlotRequestId);
+}
+
 void UROPInventoryManagerComponent::ServerRequestEquipItem_Implementation(FGuid EntryId, FGameplayTag SlotTag)
 {
     /* 소유 여부와 슬롯 검사는 EquipItem 안에서 한다 */
@@ -346,6 +576,16 @@ void UROPInventoryManagerComponent::ServerRequestEquipItem_Implementation(FGuid 
 void UROPInventoryManagerComponent::ServerRequestUnequipItem_Implementation(FGameplayTag SlotTag)
 {
     UnequipItem(SlotTag);
+}
+
+void UROPInventoryManagerComponent::ServerRequestSwitchQuickSlotGroup_Implementation(FGameplayTag GroupTag,
+    uint8 RequestId)
+{
+    /* 검증은 SwitchQuickSlotGroup 안에서 한다 */
+    SwitchQuickSlotGroup(GroupTag);
+
+    /* 처리 결과와 상관없이 갱신 (예측 정리 / 전환 대기 해제). 같은 프레임에 바뀐 ActiveSlots와 함께 도착한다 */
+    QuickSlotRequestId = RequestId;
 }
 #pragma endregion
 
@@ -374,6 +614,18 @@ const FROPInventoryEntry* UROPInventoryManagerComponent::GetEquippedEntry(const 
 FGameplayTag UROPInventoryManagerComponent::GetSlotGroupTag(const FGameplayTag& SlotTag)
 {
     return SlotTag.IsValid() ? SlotTag.RequestDirectParent() : FGameplayTag();
+}
+
+void UROPInventoryManagerComponent::GetGroupSlots(const FGameplayTag& GroupTag, TArray<FGameplayTag>& OutSlots) const
+{
+    OutSlots.Reset();
+    for (const FGameplayTag& SlotTag : EquipmentSlots)
+    {
+        if (GetSlotGroupTag(SlotTag).MatchesTagExact(GroupTag))
+        {
+            OutSlots.Add(SlotTag);
+        }
+    }
 }
 
 FGameplayTag UROPInventoryManagerComponent::GetActiveSlot(const FGameplayTag& GroupTag) const
@@ -456,9 +708,20 @@ void UROPInventoryManagerComponent::DumpInventory() const
 
     for (const FROPInventoryEntry& Entry : InventoryList.Entries)
     {
-        ROP_SUBLOG(LogROPItem, Log, TEXT("  Item[%s] Quantity[%d] Slot[%s] EntryId[%s]"),
-            *Entry.ItemId.ToString(), Entry.Quantity, *Entry.EquippedSlotTag.ToString(), *Entry.EntryId.ToString());
+        ROP_SUBLOG(LogROPItem, Log, TEXT("  Item[%s] Quantity[%d] Storage[%d] Slot[%s] EntryId[%s]"),
+            *Entry.ItemId.ToString(), Entry.Quantity, Entry.StorageQuantity, *Entry.EquippedSlotTag.ToString(), *Entry.EntryId.ToString());
     }
+    
+    ROP_SUBLOG(LogROPItem, Log, TEXT("  QuickSlot Selected[%s] Request[%d/%d] Pending[%d]"),
+        *SelectedQuickSlotGroup.ToString(), QuickSlotRequestId, LastQuickSlotRequestId, bQuickSlotSwitchPending ? 1 : 0);
+}
+
+const FROPInventoryEntry* UROPInventoryManagerComponent::FindEntryByItemId(const FPrimaryAssetId& ItemId) const
+{
+    return InventoryList.Entries.FindByPredicate([&ItemId](const FROPInventoryEntry& Item)
+    {
+        return Item.ItemId == ItemId;
+    });
 }
 #pragma endregion
 
@@ -512,6 +775,22 @@ void UROPInventoryManagerComponent::InitializeStartingItems()
         {
             SetActiveSlot(SlotTag);
         }
+    }
+    
+    /* 퀵슬롯 묶음의 시작 활성 슬롯이 비어 있으면 아이템이 있는 다음 슬롯으로 (모두 비었으면 그대로) */
+    for (const FGameplayTag& SlotTag : EquipmentSlots)
+    {
+        const FGameplayTag GroupTag = GetSlotGroupTag(SlotTag);
+        if (GetSlotGroupTag(GroupTag).MatchesTagExact(QuickSlotRootTag) && !GetActiveEntry(GroupTag))
+        {
+            SwitchToNextSlot(GroupTag);
+        }
+    }
+    
+    /* 초기 선택 묶음 (루트 항목이 아직 없으므로 그 묶음이 선택된다) */
+    if (!SwitchQuickSlotGroup(InitialQuickSlotGroup))
+    {
+        UE_LOG(LogROPItem, Warning, TEXT("[%s] Initial QuickSlot Group Fail : %s"), ANSI_TO_TCHAR(__FUNCTION__), *InitialQuickSlotGroup.ToString());
     }
 
     /* 서버 쪽 초기 구성 결과 확인용 */
@@ -577,6 +856,8 @@ void UROPInventoryManagerComponent::HandleUnequipped(const FROPInventoryEntry& E
 
     /* 장착 효과 제거 + 해제 순간 효과 */
     ItemEffectApplier.Remove(AbilitySystemComponent, Entry.EntryId, EROPItemPropertyTrigger::OnEquip);
+    /* Hold 사용 중에 해제 / 제거되면 사용 효과도 걷는다 */
+    ItemEffectApplier.Remove(AbilitySystemComponent, Entry.EntryId, EROPItemPropertyTrigger::OnUse);
     ItemEffectApplier.ApplyInstant(AbilitySystemComponent, ItemData, EROPItemPropertyTrigger::OnUnequip);
 
     /* 그 묶음의 활성 아이템이 없어진 것을 알린다 */
@@ -614,6 +895,12 @@ const UROPItemData* UROPInventoryManagerComponent::LoadItemData(const FPrimaryAs
 
 void UROPInventoryManagerComponent::NotifyActiveItemChanged(const FGameplayTag& GroupTag)
 {
+    /* 퀵슬롯 아이템은 캐릭터에 장비 액터로 표시하지 않는다 */
+    if (GetSlotGroupTag(GroupTag).MatchesTagExact(QuickSlotRootTag))
+    {
+        return;
+    }
+    
     OnActiveEquipmentItemChanged.Broadcast(GroupTag, GetActiveItemId(GroupTag));
 }
 
@@ -641,11 +928,64 @@ void UROPInventoryManagerComponent::HandleEntryChanged(const FROPInventoryEntry&
     OnInventoryEntryChanged.Broadcast(Entry);
 }
 
+void UROPInventoryManagerComponent::SetSelectedQuickSlotGroup(const FGameplayTag& GroupTag)
+{
+    if (!GroupTag.IsValid() || SelectedQuickSlotGroup.MatchesTagExact(GroupTag))
+    {
+        return;
+    }
+
+    const FGameplayTag PreviousGroupTag = SelectedQuickSlotGroup;
+    SelectedQuickSlotGroup = GroupTag;
+
+    /* 선택 묶음 변경도 기존 활성 슬롯 변경 이벤트로 알린다 (GroupTag = 퀵슬롯 루트) */
+    OnActiveSlotChanged.Broadcast(QuickSlotRootTag, PreviousGroupTag, GroupTag);
+}
+
+bool UROPInventoryManagerComponent::IsItemConsumedOnUse(const UROPItemData* ItemData) const
+{
+    const FROPItemProperty_SlotItem* SlotItemProperty = ItemData ? ItemData->GetItemProperty<FROPItemProperty_SlotItem>() : nullptr;
+    return !SlotItemProperty || SlotItemProperty->bConsumedOnUse;
+}
+
+FROPInventoryEntry* UROPInventoryManagerComponent::FindEntryByItemIdMutable(const FPrimaryAssetId& ItemId)
+{
+    return InventoryList.Entries.FindByPredicate([&ItemId](const FROPInventoryEntry& Item)
+    {
+        return Item.ItemId == ItemId;
+    });
+}
+
+bool UROPInventoryManagerComponent::ShouldKeepEmptyEntry(const FROPInventoryEntry& Entry) const
+{
+    /* 창고에 남아 있으면 유지 (출정 준비 때 창고에서 꺼내 채운다) */
+    if (Entry.StorageQuantity > 0)
+    {
+        return true;
+    }
+
+    /* 기본 아이템은 다 써도 유지 */
+    const UROPItemData* ItemData = LoadItemData(Entry.ItemId);
+    return ItemData && ROPInventory::IsBasicItem(ItemData->GetBasicInfo());
+}
+
 void UROPInventoryManagerComponent::OnRep_ActiveSlots(const TArray<FROPActiveEquipmentSlot>& PreviousActiveSlots)
 {
     /* 이전 값과 비교해 활성 슬롯이 바뀐 묶음만 통지한다 */
     for (const FROPActiveEquipmentSlot& ActiveSlot : ActiveSlots)
     {
+        /* 퀵슬롯 루트 항목 = 선택 묶음. 서버의 중간 값으로 UI가 깜빡이지 않도록 여기서는 알리지 않고,
+           보낸 요청이 모두 처리된 상태일 때만 반영한다 (첫 복제, 요청 없이 바뀐 경우).
+           요청에 대한 응답은 OnRep_QuickSlotRequestId에서 처리한다 */
+        if (ActiveSlot.GroupTag.MatchesTagExact(QuickSlotRootTag))
+        {
+            if (QuickSlotRequestId == LastQuickSlotRequestId)
+            {
+                SetSelectedQuickSlotGroup(ActiveSlot.SlotTag);
+            }
+            continue;
+        }
+        
         const FROPActiveEquipmentSlot* PreviousActiveSlot = PreviousActiveSlots.FindByPredicate([&ActiveSlot](const FROPActiveEquipmentSlot& Previous)
         {
             return Previous.GroupTag.MatchesTagExact(ActiveSlot.GroupTag);
@@ -657,5 +997,19 @@ void UROPInventoryManagerComponent::OnRep_ActiveSlots(const TArray<FROPActiveEqu
             OnActiveSlotChanged.Broadcast(ActiveSlot.GroupTag, PreviousSlotTag, ActiveSlot.SlotTag);
         }
     }
+}
+
+void UROPInventoryManagerComponent::OnRep_QuickSlotRequestId()
+{
+    /* 아직 처리되지 않은 내 요청이 있다. 그 요청이 반영되기 전의 중간 값이므로 무시한다 */
+    if (QuickSlotRequestId != LastQuickSlotRequestId)
+    {
+        return;
+    }
+
+    /* 보낸 요청이 모두 처리됐다 : 서버 확정값으로 맞추고 전환 대기를 푼다.
+       RepNotify는 받은 값을 모두 적용한 뒤에 불리므로 ActiveSlots는 이미 갱신되어 있다 */
+    SetSelectedQuickSlotGroup(GetActiveSlot(QuickSlotRootTag));
+    bQuickSlotSwitchPending = false;
 }
 #pragma endregion

@@ -1,0 +1,116 @@
+﻿// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include <CoreMinimal.h>
+#include <Components/ActorComponent.h>
+#include <GameplayEffectTypes.h>
+#include <Character/Defines/ROPHitResult.h>
+#include "ROPPendingHitComponent.generated.h"
+
+// 전방 선언
+class UROPCharacterMovementComponent;
+
+struct FROPSkillHitRow;
+
+// 보류 Hit의 확정 결과
+UENUM(BlueprintType)
+enum class EROPPendingHitResult : uint8
+{
+    Hit,                // 그대로 맞음 -> 데미지 적용
+    Dodged,             // 피격자 화면에서 회피 구간 -> 데미지 없음
+    PerfectGuarded,     // 퍼펙트 가드(패리) 구간 -> 데미지 없음
+    Guarded,            // 일반 가드 구간 -> 가드 피격(6-2) 전까지는 데미지 그대로
+    Discarded           // 앞 Hit로 이미 사망 | 기절 -> 버림
+};
+
+// 보류 Hit 확정 알림 (서버) : 결과를 공격자 쪽에서 쓰기 위한 자리 (몬스터 콤보의 타격 결과 조건 등)
+DECLARE_MULTICAST_DELEGATE_ThreeParams(
+    FOnPendingHitResolved,
+    const FROPHitResult&        /*HitResult*/,
+    const FROPSkillHitRow*      /*SkillHitRow*/,
+    EROPPendingHitResult        /*Result*/);
+
+/*  방어 유예(피해 보류) 컴포넌트 (서버 전용, 복제하지 않음)
+    몬스터 공격이 플레이어에게 맞으면 데미지를 바로 주지 않고 보류했다가, 피격자 화면에서 공격이 닿은 시각까지 피격자의 입력이 서버에 도착한 뒤 확정
+
+    시각 (방어 구간 기록과 같은 기준, UROPDefenseWindowComponent::GetDefenseTimeNow)
+    - M0 (HitTime)   : 서버에서 맞은 순간 피격자의 이동 시각
+    - M1 (QueryTime) : M0 + 왕복 지연 = 피격자 화면에서 공격이 닿은 시각 (왕복 지연은 MaxHoldTime까지)
+    - 피격자의 이동 시각이 M1을 지나면 확정 -> 이동 패킷이 오지 않으면 서버 시간으로 MaxHoldTime 뒤에 확정
+    - 클라이언트 이동 시각이 되돌려지면(240초마다) 보관한 M0 | M1도 같은 양만큼 옮김
+
+    확정은 맞은 순서대로 진행 (앞 히트가 아직이면 뒤 히트도 기다림)
+
+    확정 결과 (우선순위) : 사망 | 기절 > 회피 > 퍼펙트 가드 > 가드 > 피격
+    - 방어 구간은 M1 시각 기준으로 조회 (UROPDefenseWindowComponent::WasDefenseActiveAt)
+    - 히트 데이터의 무시 플래그가 켜져 있으면 그 방어는 건너뜀
+*/
+UCLASS( ClassGroup=(ROP), meta=(BlueprintSpawnableComponent) )
+class RISEOFP_API UROPPendingHitComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:	
+	// Sets default values for this component's properties
+	UROPPendingHitComponent();
+
+protected:
+	// Called when the game starts
+	virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+public:	
+	// Called every frame
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+public:
+    // Hit를 보류 목록에 넣음 -> 무효 Spec은 무시함 (데미지 0 등등...)
+    void AddPendingHit(const FGameplayEffectSpecHandle& SpecHandle, const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow);
+
+private:
+    // 보류중인 Hit 정보
+    struct FPendingHit
+    {
+        FGameplayEffectSpecHandle SpecHandle;
+        FROPHitResult HitResult;
+        const FROPSkillHitRow* SkillHitRow = nullptr;
+
+        float HitTime = 0.f;         // M0
+        float QueryTime = 0.f;       // M1
+        double AddedServerTime = 0.0;
+    };
+
+    // 확정할 수 있는 히트를 맞은 순서대로 확정
+    void ProcessPendingHits();
+
+    // 확정 결과 판단 : 사망 | 기절 > 회피 > 퍼펙트 가드 > 가드 > 피격
+    EROPPendingHitResult ResolvePendingHit(const FPendingHit& PendingHit) const;
+
+    // 확정 : 데미지 스펙 적용
+    void ConfirmPendingHit(const FPendingHit& PendingHit, bool bTimedOut, double ServerNow) const;
+
+    // 방어 구간 기록과 같은 기준의 현재 시각
+    float GetDefenseTimeNow() const;
+
+    // 소유 플레이어의 왕복 지연 (초) -> 원격 접속이 아니면 0
+    float GetOwnerRoundTripTime() const;
+
+    // 클라이언트 이동 시각이 되돌려짐 -> 보관한 M0 | M1을 같은 양만큼 뺌
+    void OnClientMoveTimeStampReset(float ResetAmount);
+
+    UROPCharacterMovementComponent* GetOwnerMovementComponent() const;
+
+public:
+    // 보류 Hit가 확정될 때마다 알림 (데미지 적용 뒤)
+    FOnPendingHitResolved OnPendingHitResolved;
+
+private:
+    TArray<FPendingHit> PendingHits;
+
+    FDelegateHandle TimeStampResetHandle;
+
+    // 보류 상한 (초) -> 왕복 지연이 이보다 크면 이 값까지만 보정
+    UPROPERTY(EditDefaultsOnly, Category = "Pending Hit", meta = (ClampMin = "0.0", ClampMax = "0.5"))
+    float MaxHoldTime = 0.2f;
+};

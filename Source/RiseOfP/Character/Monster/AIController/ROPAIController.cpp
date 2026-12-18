@@ -2,15 +2,18 @@
 
 
 #include "ROPAIController.h"
+#include <BehaviorTree/BehaviorTree.h>
+#include <BehaviorTree/BehaviorTreeComponent.h>
+#include <BehaviorTree/BlackboardComponent.h>
+#include <Perception/AIPerceptionComponent.h>
+
 #include <Character/ROPCharacterBase.h>
 #include <Character/Monster/ROPMonsterBase.h>
-#include <BehaviorTree/BehaviorTree.h>
-#include <Perception/AIPerceptionComponent.h>
 #include <Perception/AISenseConfig_Sight.h>
-#include <BehaviorTree/BehaviorTreeComponent.h>
 #include <GlobalDefines/ROPLogDefines.h>
 #include <GlobalDefines/ROPGlobalEnums.h>
-
+#include <AI/Defines/ROPAIConsts.h>
+#include <FunctionLibrary/ROPGameplayFunctionLibrary.h>
 
 AROPAIController::AROPAIController()
 {
@@ -21,7 +24,6 @@ AROPAIController::AROPAIController()
     UAISenseConfig_Sight* SightConfig = CreateDefaultSubobject<UAISenseConfig_Sight>(TEXT("SightConfig"));
     checkf(SightConfig, TEXT("[%s] SightConfig is nullptr."), LOG_CALLINFO);
 
-    // 기본 팀 필터가 Enemies만 감지하도록 되어있었다는데 무슨얘기인지?
     SightConfig->DetectionByAffiliation.bDetectNeutrals = true;
     PerceptionComp->ConfigureSense(*SightConfig);
     PerceptionComp->SetDominantSense(SightConfig->GetSenseImplementation());
@@ -61,7 +63,16 @@ void AROPAIController::RunAI()
         return;
     }
 
-    // RunBehaviorTree가 트리 에셋의 블랙보드로 블랙보드 컴포넌트를 준비한다.
+    // 트리를 시작하기 전에 블랙보드를 먼저 준비하고 몬스터의 시작 행동을 넣는다
+    // (트리가 시작되면 루트 데코레이터가 바로 평가되므로 그 전에 값이 있어야 한다).
+    // RunBehaviorTree는 같은 블랙보드 에셋이면 이 컴포넌트를 그대로 쓴다.
+    if (TreeToRun->BlackboardAsset)
+    {
+        UBlackboardComponent* BlackboardComp = nullptr;
+        UseBlackboard(TreeToRun->BlackboardAsset, BlackboardComp);
+        WriteInitialBehavior();
+    }
+
     const bool bRunResult = RunBehaviorTree(TreeToRun);
     ensureAlways(bRunResult);
 
@@ -96,3 +107,25 @@ void AROPAIController::PerceptionUpdated(const TArray<AActor*>& Actors)
     }
 }
 
+void AROPAIController::WriteInitialBehavior()
+{
+    UBlackboardComponent* BlackboardComp = GetBlackboardComponent();
+    if (!BlackboardComp || InitialBehaviorKeyName.IsNone()
+        || BlackboardComp->GetKeyID(InitialBehaviorKeyName) == FBlackboard::InvalidKey)
+    {
+        // 이 트리의 블랙보드에 키가 없으면 시작 행동을 쓰지 않는 트리
+        return;
+    }
+
+    const AROPMonsterBase* Monster = Cast<AROPMonsterBase>(GetPawn());
+    const EROPMonsterInitialBehavior Behavior = Monster ? Monster->GetInitialBehavior() : EROPMonsterInitialBehavior::None;
+    BlackboardComp->SetValueAsEnum(InitialBehaviorKeyName, static_cast<uint8>(Behavior));
+
+    /* 스폰 위치 저장 */
+    if (BlackboardComp->GetKeyID(BBKey::HomeLocationKey) == FBlackboard::InvalidKey)
+    {
+        return;
+    }
+
+    BlackboardComp->SetValueAsVector(BBKey::HomeLocationKey, Monster->GetActorLocation());
+}

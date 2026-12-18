@@ -7,9 +7,23 @@
 #include <GameFramework/SpringArmComponent.h>
 #include <Camera/CameraComponent.h>
 #include <Character/Components/ROPCharacterMovementComponent.h>
+#include <Character/Components/ROPTargetLockComponent.h>
+#include <Character/Components/ROPInteractorComponent.h>
+#include <Character/Components/ROPInteractableComponent.h>
 #include <GameFramework/PlayerState.h>
 #include <AbilitySystemComponent.h>
 #include <GlobalDefines/ROPGlobalEnums.h>
+#include <GlobalDefines/ROPGameplayTags.h>
+#include <FunctionLibrary/ROPGameplayFunctionLibrary.h>
+#include <Character/Components/ROPHurtboxComponent.h>
+#include <Character/Components/ROPPendingHitComponent.h>
+#include <Character/Components/ROPHeadTagComponent.h>
+
+static TAutoConsoleVariable<int32> CVarROPInteractionDebug(
+    TEXT("ROP.Debug.Interaction"),
+    0,
+    TEXT("1 = 상호작용 대상이 바뀔 때 로그 (조작 중인 머신)"),
+    ECVF_Default);
 
 
 AROPPlayerCharacter::AROPPlayerCharacter(const FObjectInitializer& ObjectInitializer)
@@ -33,6 +47,37 @@ AROPPlayerCharacter::AROPPlayerCharacter(const FObjectInitializer& ObjectInitial
     FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
     FollowCamera->FieldOfView = 60.f;
     FollowCamera->bUsePawnControlRotation = false; // 카메라는 캐릭터 회전에 따라 회전하지 않음
+
+    /* 타겟잠금 컴포넌트 (대상 찾기·전환·서버 전달) */
+    TargetLockComponent = CreateDefaultSubobject<UROPTargetLockComponent>(TEXT("TargetLockComponent"));
+    check(nullptr != TargetLockComponent);
+
+    /* 상호작용자 캡슐 (조작 중인 머신에서만 감지를 켠다) */
+    InteractorComponent = CreateDefaultSubobject<UROPInteractorComponent>(TEXT("InteractorComponent"));
+    check(nullptr != InteractorComponent);
+    InteractorComponent->SetupAttachment(RootComponent);
+
+    /* 상호작용 대상 트리거 (기절해 있을 때만 켠다, UpdateInteractionState) */
+    InteractableComponent = CreateDefaultSubobject<UROPInteractableComponent>(TEXT("InteractableComponent"));
+    check(nullptr != InteractableComponent);
+    InteractableComponent->SetupAttachment(RootComponent);
+    InteractableComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+    /* Hurtbox (맞는 판정) -> 서버 판정 대상이라 서버에서 본을 매 프레임 갱신한다 */
+    HurtboxComponent = CreateDefaultSubobject<UROPHurtboxComponent>(TEXT("HurtboxComponent"));
+    check(nullptr != HurtboxComponent);
+
+    /* 방어 유예(피해 보류) -> 몬스터 공격의 데미지를 피격자 화면 기준으로 확정 (서버) */
+    PendingHitComponent = CreateDefaultSubobject<UROPPendingHitComponent>(TEXT("PendingHitComponent"));
+    check(nullptr != PendingHitComponent);
+
+    /* 머리 위 이름표 (원작에는 없음, 원작 조력자 E_ALWAYS처럼 항상 표시). 내 캐릭터에는 안 띄우고 40 m 밖이면 숨긴다 */
+    NameplateComponent = CreateDefaultSubobject<UROPHeadTagComponent>(TEXT("Nameplate"));
+    check(nullptr != NameplateComponent);
+    NameplateComponent->SetupAttachment(GetCapsuleComponent());
+    NameplateComponent->SetDisplayRules(true, true, 4000.f);
+
+    bServerBoneRefresh = true;
 
     /* 충돌체 초기 설정 */
     UCapsuleComponent* CapsuleComp = GetCapsuleComponent();
@@ -81,6 +126,20 @@ UAbilitySystemComponent* AROPPlayerCharacter::GetAbilitySystemComponent() const
 }
 
 #pragma region[Parent Functions Override]
+void AROPPlayerCharacter::PostInitializeComponents()
+{
+    Super::PostInitializeComponents();
+
+    //에디터가 아닌 실제 인게임에서만 호출되는 로직 실행
+    if (GetWorld() && GetWorld()->IsGameWorld())
+    {
+        if (InteractorComponent)
+        {
+            InteractorComponent->OnInteractionTargetChanged.AddDynamic(this, &ThisClass::HandleInteractionTargetChanged);
+        }
+    }
+}
+
 void AROPPlayerCharacter::OnPlayerStateChanged(APlayerState* NewPlayerState, APlayerState* OldPlayerState)
 {
     if (NewPlayerState)
@@ -108,6 +167,9 @@ void AROPPlayerCharacter::OnSetPlayerState_Implementation()
     {
         ROPMovementComponent->BindAbilitySystem(OwnerASC);
     }
+
+    /* 기절·사망 태그로 상호작용 상태(대상 트리거, 내 상호작용 대상) 갱신 */
+    BindInteractionStateTags(OwnerASC);
 }
 
 void AROPPlayerCharacter::OnResetPlayerState_Implementation()
@@ -117,6 +179,125 @@ void AROPPlayerCharacter::OnResetPlayerState_Implementation()
         ROPMovementComponent->UnbindAbilitySystem();
     }
 
+    UnbindInteractionStateTags();
+
     CachedAbilitySystemComponent.Reset();
+
+    UpdateInteractionState();
+}
+#pragma endregion
+
+#pragma region[Interaction]
+FGameplayTag AROPPlayerCharacter::GetInteractionEventTag(const AActor* Interactor) const
+{
+    const UAbilitySystemComponent* ASC = CachedAbilitySystemComponent.Get();
+    if (!ASC || !IsValid(Interactor) || Interactor == this)
+    {
+        return FGameplayTag();
+    }
+
+    /* 다른 동료가 이미 일으키는 중이면 대상이 아니다 */
+    const bool bDowned = ASC->HasMatchingGameplayTag(ROPGameplayTags::State_Downed)
+        && ASC->HasMatchingGameplayTag(ROPGameplayTags::State_Downed_Settled)
+        && !ASC->HasMatchingGameplayTag(ROPGameplayTags::State_Downed_BeingRevived)
+        && !ASC->HasMatchingGameplayTag(ROPGameplayTags::State_Dead);
+    if (!bDowned || UROPGameplayFunctionLibrary::IsDownedOrDead(Interactor))
+    {
+        return FGameplayTag();
+    }
+
+    return ROPGameplayTags::Event_Interact_Revive;
+}
+
+void AROPPlayerCharacter::BindInteractionStateTags(UAbilitySystemComponent* ASC)
+{
+    UnbindInteractionStateTags();
+
+    if (!ASC)
+    {
+        return;
+    }
+
+    DownedTagChangedHandle = ASC->RegisterGameplayTagEvent(ROPGameplayTags::State_Downed, EGameplayTagEventType::NewOrRemoved)
+        .AddUObject(this, &ThisClass::HandleInteractionStateTagChanged);
+    DeadTagChangedHandle = ASC->RegisterGameplayTagEvent(ROPGameplayTags::State_Dead, EGameplayTagEventType::NewOrRemoved)
+        .AddUObject(this, &ThisClass::HandleInteractionStateTagChanged);
+    /* 기절 몽타주가 끝나야(서버가 복제하는 State.Downed.Settled) 동료가 일으킬 수 있다 */
+    DownedSettledTagChangedHandle = ASC->RegisterGameplayTagEvent(ROPGameplayTags::State_Downed_Settled, EGameplayTagEventType::NewOrRemoved)
+        .AddUObject(this, &ThisClass::HandleInteractionStateTagChanged);
+    /* 동료가 일으키는 동안은 다른 동료의 대상에서 빠진다 (서버가 복제하는 State.Downed.BeingRevived) */
+    BeingRevivedTagChangedHandle = ASC->RegisterGameplayTagEvent(ROPGameplayTags::State_Downed_BeingRevived, EGameplayTagEventType::NewOrRemoved)
+        .AddUObject(this, &ThisClass::HandleInteractionStateTagChanged);
+
+    /* 연결 시점의 상태 반영 */
+    UpdateInteractionState();
+}
+
+void AROPPlayerCharacter::UnbindInteractionStateTags()
+{
+    if (UAbilitySystemComponent* ASC = CachedAbilitySystemComponent.Get())
+    {
+        if (DownedTagChangedHandle.IsValid())
+        {
+            ASC->RegisterGameplayTagEvent(ROPGameplayTags::State_Downed, EGameplayTagEventType::NewOrRemoved).Remove(DownedTagChangedHandle);
+        }
+        if (DeadTagChangedHandle.IsValid())
+        {
+            ASC->RegisterGameplayTagEvent(ROPGameplayTags::State_Dead, EGameplayTagEventType::NewOrRemoved).Remove(DeadTagChangedHandle);
+        }
+        if (DownedSettledTagChangedHandle.IsValid())
+        {
+            ASC->RegisterGameplayTagEvent(ROPGameplayTags::State_Downed_Settled, EGameplayTagEventType::NewOrRemoved).Remove(DownedSettledTagChangedHandle);
+        }
+        if (BeingRevivedTagChangedHandle.IsValid())
+        {
+            ASC->RegisterGameplayTagEvent(ROPGameplayTags::State_Downed_BeingRevived, EGameplayTagEventType::NewOrRemoved).Remove(BeingRevivedTagChangedHandle);
+        }
+    }
+
+    DownedTagChangedHandle.Reset();
+    DeadTagChangedHandle.Reset();
+    DownedSettledTagChangedHandle.Reset();
+    BeingRevivedTagChangedHandle.Reset();
+}
+
+void AROPPlayerCharacter::HandleInteractionStateTagChanged(const FGameplayTag Tag, int32 NewCount)
+{
+    UpdateInteractionState();
+}
+
+void AROPPlayerCharacter::UpdateInteractionState()
+{
+    const UAbilitySystemComponent* ASC = CachedAbilitySystemComponent.Get();
+    /* 기절 몽타주가 끝나 자리 잡은 뒤에만 일으킬 수 있다 */
+    const bool bCanBeRevived = ASC
+        && ASC->HasMatchingGameplayTag(ROPGameplayTags::State_Downed)
+        && ASC->HasMatchingGameplayTag(ROPGameplayTags::State_Downed_Settled)
+        && !ASC->HasMatchingGameplayTag(ROPGameplayTags::State_Downed_BeingRevived)
+        && !ASC->HasMatchingGameplayTag(ROPGameplayTags::State_Dead);
+
+    /* 대상 트리거 : 기절 몽타주가 끝나 자리 잡은 뒤에만 켠다 (켜고 끌 때 겹침 시작·끝이 다른 플레이어 캡슐에 전달된다) */
+    const bool bTriggerEnabled = InteractableComponent->GetCollisionEnabled() != ECollisionEnabled::NoCollision;
+    if (bTriggerEnabled != bCanBeRevived)
+    {
+        InteractableComponent->SetInteractionEnabled(bCanBeRevived);
+    }
+
+    /* 상호작용자 캡슐 : 내가 기절·사망한 동안은 감지를 끈다 (다른 대상과 상호작용할 수 없음) */
+    InteractorComponent->SetDetectionBlocked(IsDownedOrDead());
+
+    /* 캐릭터 캡슐 : 기절·사망한 동안은 Pawn(다른 플레이어·몬스터 캡슐)을 통과시킨다 */
+    SetIgnorePawnWhileDowned(IsDownedOrDead());
+}
+
+void AROPPlayerCharacter::HandleInteractionTargetChanged(AActor* OldTarget, AActor* NewTarget)
+{
+    if (CVarROPInteractionDebug.GetValueOnGameThread() == 0)
+    {
+        return;
+    }
+
+    ROP_LOG(LogROPCharacter, Log, TEXT("Interaction target : %s -> %s (Event : %s)"),
+        *GetNameSafe(OldTarget), *GetNameSafe(NewTarget), *InteractorComponent->GetCurrentEventTag().ToString());
 }
 #pragma endregion

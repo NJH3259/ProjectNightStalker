@@ -7,9 +7,14 @@
 #include "ROPGA_ComboAttackBase.generated.h"
 
 class UROPAbilityTask_AdvanceCombo;
+class UROPAbilityTask_TrackInputWindow;
 class UAbilityTask_PlayMontageAndWait;
+class UROPAbilityTask_HitTrace;
+class UGameplayEffect;
 struct FROPComboData;
 struct FROPComboLink;
+struct FROPHitResult;
+struct FROPSkillHitRow;
 
 /**
  * 콤보 공격 Ability 베이스 (플레이어 / 몬스터 공용)
@@ -26,6 +31,9 @@ struct FROPComboLink;
  *  - 몬스터   : 구간이 열릴 때 대상과의 거리·각도 조건(FROPComboLink::Condition)으로 판단 (UROPGA_MonsterComboAttack)
  *
  * 실행 중에는 State.UseAbility.Attack이 붙는다. 이동 컴포넌트가 이 태그를 보고 가드 / 질주 상태를 끈다.
+ * 
+ * 공격 판정 (서버) : 히트 태스크(UROPAbilityTask_HitTrace)가 몽타주의 "Hit Check (ROP)" 노티파이 구간을 판정하고,
+ *                  맞으면 ApplyHitDamage로 데미지 GE(HitDamageEffectClass)를 대상에 적용한다.
  */
 UCLASS(Abstract)
 class RISEOFP_API UROPGA_ComboAttackBase : public UROPGameplayAbility
@@ -47,6 +55,21 @@ public:
                             bool bReplicateEndAbility, 
                             bool bWasCancelled) override;
 
+    /* 발동 직전의 캐릭터 태그를 기억해 둔다 (회피를 끊고 시작할 때, 끊기 전의 회피 상태로 시작 동작을 고른다) */
+    virtual void PreActivate(const FGameplayAbilitySpecHandle Handle,
+                             const FGameplayAbilityActorInfo* ActorInfo,
+                             const FGameplayAbilityActivationInfo ActivationInfo,
+                             FOnGameplayAbilityEnded::FDelegate* OnGameplayAbilityEndedDelegate,
+                             const FGameplayEventData* TriggerEventData = nullptr) override;
+
+    /* 회피 중에 온 공격 요청은 그 입력의 적용 구간이 열려 있을 때만 받는다 (약공격 -> 약공격 구간, 강공격 -> 강공격 구간) */
+    virtual bool ShouldAbilityRespondToEvent(const FGameplayAbilityActorInfo* ActorInfo, const FGameplayEventData* Payload) const override;
+
+    /* 발동 조건 : 스태미나를 쓰는 콤보(StaminaCostEffectClass 지정)는 스태미나가 0보다 커야 시작할 수 있다 */
+    virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle,
+                           const FGameplayAbilityActorInfo* ActorInfo,
+                           OUT FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
+
 protected:
     /* 어떤 입력으로 콤보를 시작했는지. 서버와 조작 중인 클라이언트에서 같은 값이 나와야 한다 (기본 ResolveStartAction이 쓴다) */
     virtual FGameplayTag GetStartInputTag(const FGameplayEventData* TriggerEventData) const { return FGameplayTag(); }
@@ -60,8 +83,12 @@ protected:
     /* 현재 동작의 몽타주에서 입력 구간이 열렸을 때 호출된다 (열린 구간 태그) */
     virtual void OnInputWindowOpened(const FGameplayTag& WindowTag) {}
 
+    /* 현재 동작의 몽타주에서 입력 구간이 닫혔을 때 호출된다 (닫힌 구간 태그).
+       다음 동작으로 넘어가 구간 목록이 비워지는 경우에는 호출되지 않는다 (그때는 OnComboAdvanced) */
+    virtual void OnInputWindowClosed(const FGameplayTag& WindowTag) {}
+
     /* 현재 동작의 몽타주에서 그 입력 구간이 지금 열려 있는지 여부 */
-    bool IsInputWindowOpen(const FGameplayTag& WindowTag) const;
+    virtual bool IsInputWindowOpen(const FGameplayTag& WindowTag) const override;
 
     /* 넘김 요청. Link는 GetCurrentLinks에서 고른 현재 동작의 연결. 넘어갔으면 true */
     bool TryAdvance(const FROPComboLink& Link);
@@ -75,6 +102,37 @@ protected:
     /* 아바타의 현재 액션 그룹의 콤보 데이터. 없으면 nullptr */
     const FROPComboData* GetComboData() const;
 
+    /* 공격이 대상에 맞았을 때 데미지 적용 (서버, 히트 태스크의 OnHit에서 호출)
+        = MakeHitDamageSpec(판정) + ApplyHitDamageSpec(확정). 방어 유예(9-3)에서는 둘을 나눠 부름 */
+    virtual void ApplyHitDamage(const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow);
+
+    /* 판정 : 맞은 순간 데미지 스펙을 만든다 (서버) -> 계산 값과 데미지 타입 태그가 이때 고정됨
+       데미지 GE 미지정/대상 ASC 없음/데미지 0 이하면 무효 핸들
+       임시 계산 : 공격력 x 히트 데이터 물리 배율 x 부위 데미지 배율 -> SetByCaller Data.Damage
+       데미지 타입 태그(히트 데이터의 물리 / 속성 타입)를 GE의 동적 에셋 태그로 붙임 (사망 이벤트의 InstigatorTags로 전달됨) */
+    virtual FGameplayEffectSpecHandle MakeHitDamageSpec(const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow) const;
+
+    /*
+     * 스태미나 (StaminaCostEffectClass를 지정한 콤보만. 몬스터처럼 비워 두면 확인도 소모도 하지 않는다)
+     *  - 확인 : 동작을 시작할 때 스태미나가 0보다 커야 한다 (첫 발동 = CheckCost, 다음 동작 = 넘김 태스크의 CanAdvance).
+     *           소모량보다 적어도 0보다 크면 공격할 수 있고, 스태미나는 0에서 멈춘다 (원작 _require_stamina_point = 1).
+     *  - 소모 : 타격 판정 구간이 열릴 때 서버에서 (맞았는지와 상관없음). 한 동작에서 같은 타격 번호는 한 번만 소모한다
+     *           (한 타격에 판정 구간이 여러 개일 수 있다).
+     *  - 회복 정지 : 몽타주의 "Stamina Regen Block (ROP)" 구간 동안 서버에서 회복 정지 GE를 적용한다. 이 처리는 베이스(UROPGameplayAbility)에 있다.
+     */
+
+    /* 스태미나가 남아 있는지 (스태미나 Attribute가 없거나 StaminaCostEffectClass가 비어 있으면 true) */
+    bool HasStaminaForAction(const UAbilitySystemComponent* ASC) const;
+
+    /* 이 타격의 스태미나 소모량 (양수). 지금은 임시 고정값(TempStaminaCost).
+       이후 : SkillHitRow의 고정값 + 무기 기준 소모량 x SkillHitRow의 배율 */
+    virtual float ResolveStaminaCost(int32 HitIndex, const FROPSkillHitRow* SkillHitRow) const;
+
+public:
+    /* 확정 : 만든 데미지 스펙을 대상에 적용 (서버)
+       보류 후 확정 때 공격자 어빌리티가 끝났을 수 있어 대상 ASC에 직접 적용 (가해자 정보는 스펙의 Context에 있음) */
+    static void ApplyHitDamageSpec(const FGameplayEffectSpecHandle& SpecHandle, AActor* Target);
+
 private:
     /* 동작 몽타주 재생 (StartSection부터, NAME_None이면 처음부터). 이전 몽타주의 대기를 끝내고 새 몽타주로 넘어간다. 몽타주가 없으면 false */
     bool PlayComboMontage(const FName& ActionName, const FName& StartSection = NAME_None);
@@ -84,6 +142,19 @@ private:
     void HandleComboRejected();
     void HandleInputWindowOpened(const FGameplayTag& WindowTag);
 
+    /* 입력 구간 추적 태스크 콜백 */
+    void HandleInputWindowClosed(const FGameplayTag& WindowTag);
+
+    /* 히트 태스크 콜백 (서버) */
+    void HandleHitTrace(const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow);
+
+    /* 히트 태스크 콜백 (서버) : 판정 구간이 열림 -> 스태미나 소모 */
+    void HandleHitWindowOpened(int32 HitIndex, const FROPSkillHitRow* SkillHitRow);
+
+    /* 넘김 태스크의 조건 확인 콜백 */
+    bool HandleCanAdvance(const FROPComboLink& Link);
+
+private:
     /* 몽타주 종료 콜백 */
     UFUNCTION()
     void OnComboMontageFinished();
@@ -95,9 +166,38 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UROPAbilityTask_AdvanceCombo> AdvanceComboTask;
 
+    /* 콤보 몽타주의 입력 구간 추적 태스크 (지금 어떤 구간이 열려 있는지 기억한다) */
+    UPROPERTY(Transient)
+    TObjectPtr<UROPAbilityTask_TrackInputWindow> InputWindowTask;
+
     /* 현재 동작 몽타주의 대기 태스크 */
     UPROPERTY(Transient)
     TObjectPtr<UAbilityTask_PlayMontageAndWait> ComboMontageTask;
+
+    /* 발동 직전(다른 어빌리티를 끊기 전)의 캐릭터 태그. 시작 동작을 고를 때 쓴다 (PreActivate) */
+    FGameplayTagContainer ActivationOwnerTags;
+
+    /* 공격 판정 태스크 (서버에서만 만든다) */
+    UPROPERTY(Transient)
+    TObjectPtr<UROPAbilityTask_HitTrace> HitTraceTask;
+
+    /* 현재 동작에서 이미 스태미나를 소모한 타격 번호들 (서버). 동작이 바뀌면 비운다 */
+    TSet<int32> StaminaConsumedHitIndices;
+
+protected:
+    /* 맞았을 때 적용할 데미지 GE (SetByCaller Data.Damage) */
+    UPROPERTY(EditDefaultsOnly, Category = "Combo|Hit")
+    TSubclassOf<UGameplayEffect> HitDamageEffectClass;
+
+    /* 스태미나 소모 GE (Instant, Stamina Add, SetByCaller Data.Stat.Player.Stamina = -소모량).
+       비워 두면 스태미나를 확인하지도 소모하지도 않는다 (몬스터).
+       엔진의 CostGameplayEffectClass와는 별개다 : 그쪽은 발동 시점에 적용되는데 여기서는 타격 시점에 적용한다 */
+    UPROPERTY(EditDefaultsOnly, Category = "Combo|Stamina")
+    TSubclassOf<UGameplayEffect> StaminaCostEffectClass;
+
+    /* 임시 : 타격 하나의 스태미나 소모량 (무기 / 히트 데이터 기반 계산이 들어오기 전까지 쓰는 고정값) */
+    UPROPERTY(EditDefaultsOnly, Category = "Combo|Stamina", meta = (ClampMin = "0.0"))
+    float TempStaminaCost = 40.f;
 
     /* 몽타주 재생 속도 */
     UPROPERTY(EditDefaultsOnly, Category = "Combo", meta = (ClampMin = "0.1"))

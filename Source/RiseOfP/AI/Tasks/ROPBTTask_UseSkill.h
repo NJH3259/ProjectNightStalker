@@ -7,6 +7,7 @@
 #include <GameplayAbilitySpecHandle.h>
 #include <GameplayTagContainer.h>
 #include <AI/Defines/ROPAIStructs.h>
+#include <AI/Defines/ROPAIEnums.h>
 #include "ROPBTTask_UseSkill.generated.h"
 
 class UAbilitySystemComponent;
@@ -51,7 +52,7 @@ protected:
 
 private:
     /* 거리·각도·쿨타임이 맞는 후보 중 가중치로 하나. 없으면 nullptr */
-    const FROPSkillCandidate* PickCandidate(const AActor* Self, const AActor* Target) const;
+    const FROPSkillCandidate* PickCandidate(UBehaviorTreeComponent& OwnerComp) const;
 
     /* ASC에서 DynamicTag에 AbilityTag가 있는 스펙 핸들 */
     FGameplayAbilitySpecHandle FindAbilityHandle(UAbilitySystemComponent* ASC) const;
@@ -59,12 +60,41 @@ private:
     /* 스펙이 실행 중인지 */
     static bool IsAbilityActive(UAbilitySystemComponent* ASC, const FGameplayAbilitySpecHandle& Handle);
 
+#pragma region [Skill]
 private:
     /* 후보 (위에서부터의 순서는 의미 없음, 가중치로 뽑는다) */
     UPROPERTY(EditAnywhere, Category = "Skill")
-    TArray<FROPSkillCandidate> Candidates;
+    EROPSkillSelectionMode SelectionMode = EROPSkillSelectionMode::WeightedCandidates;
 
+    // 가중치 모드에서만 표시 : 몬스터 스킬 세트(AROPMonsterBase::SkillSet)의 어느 목록에서 고를지. 기본 Monster.SkillList.Normal
+    UPROPERTY(EditAnywhere, Category = "Skill",
+        meta = (
+            Categories = "Monster.SkillList",
+            EditCondition =
+            "SelectionMode == EROPSkillSelectionMode::WeightedCandidates",
+            EditConditionHides
+            ))
+    FGameplayTag ListTag;
+
+    // 지정 스킬 모드에서만 표시
+    UPROPERTY(EditAnywhere, Category = "Skill",
+        meta = (
+            EditCondition =
+            "SelectionMode == EROPSkillSelectionMode::SpecifiedSkill",
+            EditConditionHides
+            ))
+    FROPSkillCandidate SpecifiedSkill;
+
+    /* 쿨타임을 확인할지 / 쓰면 걸지 (원작 BTask_UseSkill의 플래그 4개). 기본은 전부 켜짐.
+       예 : 전역 쿨타임과 상관없이 쓰는 돌진 = 전역 쿨타임 확인·걸기 끔 */
+    UPROPERTY(EditAnywhere, Category = "Skill")
+    FROPSkillUseOptions CooldownOptions;
+
+#pragma endregion
+
+private:
     /* 발동할 어빌리티 (부여된 스펙 중 DynamicTag에 이 태그가 있는 것) */
-    UPROPERTY(EditAnywhere, Category = "Skill", meta = (Categories = "Monster.Ability"))
+    UPROPERTY(EditAnywhere, Category = "Ability", meta = (Categories = "Monster.Ability"))
     FGameplayTag AbilityTag;
+
 };
