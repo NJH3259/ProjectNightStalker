@@ -219,6 +219,18 @@ void UROPViewModelInventory::GetAllItems(TArray<TObjectPtr<UROPViewModelInventor
     ItemCache.GenerateValueArray(OutItems);
 }
 
+FText UROPViewModelInventory::GetSectionTitleOf(const UROPViewModelInventoryItem* Item) const
+{
+    const int32 TabIndex = GetTabIndexOf(Item);
+    if (TabIndex == INDEX_NONE)
+    {
+        return FText::GetEmpty();
+    }
+
+    const int32 SectionIndex = Layout->FindSectionIndex(TabIndex, Item->GetCategoryTag());
+    return SectionIndex == INDEX_NONE ? Layout->FallbackSectionTitle : Layout->Tabs[TabIndex].Sections[SectionIndex].Title;
+}
+
 #pragma region [Inventory Events]
 void UROPViewModelInventory::HandleEntryAdded(const FROPInventoryEntry& Entry)
 {

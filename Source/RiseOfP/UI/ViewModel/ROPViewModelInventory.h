@@ -126,6 +126,9 @@ public:
     /* 캐시의 모든 아이템 (순서 없음) */
     void GetAllItems(TArray<TObjectPtr<UROPViewModelInventoryItem>>& OutItems) const;
     
+    /* 아이템이 들어가는 섹션의 제목 (지금 탭과 상관없이 찾는다). 어느 탭에도 없으면 빈 문구 */
+    FText GetSectionTitleOf(const UROPViewModelInventoryItem* Item) const;
+    
     UROPInventoryManagerComponent* GetBoundInventory() const { return BoundInventory.Get(); }
 #pragma endregion
 

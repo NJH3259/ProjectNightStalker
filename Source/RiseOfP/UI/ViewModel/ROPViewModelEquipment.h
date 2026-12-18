@@ -80,6 +80,9 @@ public:
 
     /* 슬롯에 장착된 아이템. 빈 슬롯이거나 없는 슬롯이면 nullptr */
     UROPViewModelInventoryItem* GetSlotItem(const FGameplayTag& SlotTag) const;
+    
+    /* 정보 창에 보일 분류 문구 (인벤토리 섹션 제목) */
+    FText GetCategoryText(const UROPViewModelInventoryItem* Item) const;
 
     const TArray<FROPEquipmentSlotInfo>& GetSlots() const { return Slots; }
     FGameplayTag GetSelectedSlotTag() const { return SelectedSlotTag; }

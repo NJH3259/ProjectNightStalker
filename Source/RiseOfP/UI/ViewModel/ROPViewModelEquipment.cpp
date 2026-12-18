@@ -148,6 +148,12 @@ UROPViewModelInventoryItem* UROPViewModelEquipment::GetSlotItem(const FGameplayT
     });
     return Found ? Found->Item.Get() : nullptr;
 }
+
+FText UROPViewModelEquipment::GetCategoryText(const UROPViewModelInventoryItem* Item) const
+{
+    const UROPViewModelInventory* InventoryVM = InventoryViewModel.Get();
+    return InventoryVM ? InventoryVM->GetSectionTitleOf(Item) : FText::GetEmpty();
+}
 #pragma endregion
 
 #pragma region [Internal]
