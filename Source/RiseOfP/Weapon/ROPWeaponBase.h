@@ -81,11 +81,6 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "Weapon|Attachment")
     bool bBladeFollowsHandlePose = false;
 
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-=======
->>>>>>> MenuItemSlot
     /*
      * 손잡이 메시에서 물리로 늘어지는 장식의 시작 본 (예: 장미검 줄 BN_Rope_01). 비우면 물리 시뮬레이션을 하지 않는다.
      * 이 본과 그 아래 본의 피직스 에셋 바디만 시뮬레이션하고, 나머지 바디(손잡이)는 그대로 손을 따라간다.
@@ -95,9 +90,6 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "Weapon|Physics")
     FName HandleDecorationPhysicsBoneName = NAME_None;
 
-<<<<<<< HEAD
->>>>>>> Stashed changes
-=======
     /*
      * 동작 종류별 휘두름 소리 (원작 SwingSFXTable / SwingSFX_NPC_Table 의 이 무기 행들).
      * 몽타주의 Swing SFX 노티파이가 캐릭터가 든 무기 액터의 이 표에서 고른다. 비우면 휘두름 소리 없음
@@ -109,7 +101,6 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "Weapon|Sound")
     FName SwingSoundSocketName = TEXT("Weapon_Spark");
 
->>>>>>> MenuItemSlot
 protected:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weapon|Component")
     TObjectPtr<USceneComponent> SceneRootComponent;

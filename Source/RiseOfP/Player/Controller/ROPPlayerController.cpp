@@ -470,11 +470,6 @@ void AROPPlayerController::ROPKillSelf()
 #endif
 }
 
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-=======
->>>>>>> MenuItemSlot
 void AROPPlayerController::ROPFellOutSelf()
 {
 #if !UE_BUILD_SHIPPING
@@ -490,9 +485,6 @@ void AROPPlayerController::ROPFellOutSelf()
 #endif
 }
 
-<<<<<<< HEAD
->>>>>>> Stashed changes
-=======
 void AROPPlayerController::ROPAddFable(float Amount)
 {
 #if !UE_BUILD_SHIPPING
@@ -520,7 +512,6 @@ void AROPPlayerController::ROPAddFable(float Amount)
 #endif
 }
 
->>>>>>> MenuItemSlot
 void AROPPlayerController::ROPReviveSelf()
 {
 #if !UE_BUILD_SHIPPING

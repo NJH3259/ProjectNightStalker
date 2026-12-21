@@ -232,27 +232,18 @@ void UROPPendingHitComponent::ConfirmPendingHit(const FPendingHit& PendingHit, b
         UROPGA_ComboAttackBase::ApplyHitDamageSpec(PendingHit.SpecHandle, GetOwner());
     }
 
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-=======
->>>>>>> MenuItemSlot
     // 피격 리액션 : 그대로 맞았을 때만
     if (EROPPendingHitResult::Hit == Result)
     {
         UROPGA_HitReact::SendHitReactEvent(PendingHit.HitResult, PendingHit.SkillHitRow);
     }
 
-<<<<<<< HEAD
->>>>>>> Stashed changes
-=======
     // 퍼펙트 가드 : 페이블 충전
     if (EROPPendingHitResult::PerfectGuarded == Result)
     {
         ApplyFableGainOnPerfectGuard(PendingHit);
     }
 
->>>>>>> MenuItemSlot
     OnPendingHitResolved.Broadcast(PendingHit.HitResult, PendingHit.SkillHitRow, Result);
 }
 

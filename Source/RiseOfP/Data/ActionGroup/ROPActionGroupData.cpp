@@ -129,21 +129,6 @@ EDataValidationResult UROPActionGroupData::ValidateComboData(const FROPComboData
         CheckAction(Start.StartAction, TEXT("Starts"));
     }
 
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-    /* 낙하 공격 : 동작이 ActionMontages에 있고, 그 몽타주에 착지 섹션이 있어야 한다 */
-    if (ComboData.FallAttack.IsSet())
-    {
-        const FROPComboFallAttack& FallAttack = ComboData.FallAttack;
-        CheckAction(FallAttack.FallAction, TEXT("FallAttack"));
-
-        const TObjectPtr<UAnimMontage>* FallMontage = ActionMontages.Find(FallAttack.FallAction);
-        if (FallMontage && *FallMontage && (FallAttack.LandSection.IsNone() || (*FallMontage)->GetSectionIndex(FallAttack.LandSection) == INDEX_NONE))
-        {
-            Context.AddError(FText::FromString(FString::Printf(TEXT("ComboData FallAttack '%s' : LandSection '%s' is not in montage %s"),
-                *FallAttack.FallAction.ToString(), *FallAttack.LandSection.ToString(), *GetNameSafe(*FallMontage))));
-=======
     /* 낙하 공격 : 동작이 Actions에 있고, 그 몽타주에 착지 섹션이 있어야 한다 */
     if (Data.FallAttack.IsSet())
     {
@@ -155,17 +140,11 @@ EDataValidationResult UROPActionGroupData::ValidateComboData(const FROPComboData
         {
             Context.AddError(FText::FromString(FString::Printf(TEXT("%s FallAttack '%s' : LandSection '%s' is not in montage %s"), Label,
                 *FallAttack.FallAction.ToString(), *FallAttack.LandSection.ToString(), *GetNameSafe(FallMontage))));
->>>>>>> MenuItemSlot
             Result = EDataValidationResult::Invalid;
         }
     }
 
-<<<<<<< HEAD
->>>>>>> Stashed changes
-    for (const TPair<FName, FROPComboStep>& StepPair : ComboData.Steps)
-=======
     for (const TPair<FName, FROPComboStep>& StepPair : Data.Steps)
->>>>>>> MenuItemSlot
     {
         CheckAction(StepPair.Key, TEXT("Steps key"));
 

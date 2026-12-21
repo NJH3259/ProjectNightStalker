@@ -5,11 +5,8 @@
 #include <FunctionLibrary/ROPGameplayFunctionLibrary.h>
 #include <Character/Components/ROPActionGroupComponent.h>
 #include <Character/Defines/ROPHitResult.h>
-<<<<<<< HEAD
-=======
 #include <AbilitySystem/Attributes/ROPAttributeSetCommon.h>
 #include <AbilitySystem/Attributes/ROPAttributeSetMonster.h>
->>>>>>> MenuItemSlot
 #include <Data/SkillHit/ROPSkillHitRow.h>
 #include <GlobalDefines/ROPGameplayTags.h>
 #include <GlobalDefines/ROPLogDefines.h>
@@ -80,12 +77,9 @@ namespace
         default:                                    return FGameplayTag();
         }
     }
-<<<<<<< HEAD
-=======
 
     // 몬스터가 때리면 항상 깨짐 (팀 결정 전 임시)
     constexpr float AlwaysBreakToughDamage = 1000000.f;
->>>>>>> MenuItemSlot
 }
 
 UROPGA_HitReact::UROPGA_HitReact()
@@ -166,11 +160,7 @@ EROPHitReactDecision UROPGA_HitReact::ResolveHitReact(const FROPHitResult& HitRe
     OutHitDirection = HitResult.HitDirection;
 
     const AActor* Target = HitResult.Target.Get();
-<<<<<<< HEAD
-    const UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Target);
-=======
     UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Target);
->>>>>>> MenuItemSlot
     if (nullptr == TargetASC
         || TargetASC->HasMatchingGameplayTag(ROPGameplayTags::State_Dead)
         || TargetASC->HasMatchingGameplayTag(ROPGameplayTags::State_Downed))
@@ -202,9 +192,6 @@ EROPHitReactDecision UROPGA_HitReact::ResolveHitReact(const FROPHitResult& HitRe
         return EROPHitReactDecision::Immune;
     }
 
-<<<<<<< HEAD
-    // 3. 강인도 : 남아 있으면 몽타주 없음
-=======
     // 3. 강인도 : 면역이면 깨지지 않음 / 깎고 남으면 몽타주 없음 / 0 이하면 깨짐(다시 채움) -> 몽타주
     if (TargetASC->HasMatchingGameplayTag(ROPGameplayTags::State_Immune_Tough))
     {
@@ -215,7 +202,6 @@ EROPHitReactDecision UROPGA_HitReact::ResolveHitReact(const FROPHitResult& HitRe
     {
         return EROPHitReactDecision::ToughHeld;
     }
->>>>>>> MenuItemSlot
 
     // 4. 몽타주
     FName ActionName;
@@ -239,8 +225,6 @@ EROPHitReactDecision UROPGA_HitReact::ResolveHitReact(const FROPHitResult& HitRe
     return EROPHitReactDecision::NoMontage;
 }
 
-<<<<<<< HEAD
-=======
 float UROPGA_HitReact::CalculateToughDamage(const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow)
 {
     const float Ratio = (nullptr != SkillHitRow) ? SkillHitRow->ToughDamageRatio : 1.f;
@@ -292,7 +276,6 @@ bool UROPGA_HitReact::ApplyToughDamage(UAbilitySystemComponent* TargetASC, float
     return bBroken;
 }
 
->>>>>>> MenuItemSlot
 UAnimMontage* UROPGA_HitReact::FindHitReactMontage(const AActor* Character, EROPHitMotionType HitMotion, ELOPDirection HitDirection, FName& OutActionName)
 {
     OutActionName = NAME_None;

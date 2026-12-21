@@ -64,10 +64,6 @@ protected:
     virtual void OnHitDamageApplied(const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow) override;
 
 private:
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-=======
     /*
      * 페이블 충전 (FableGainEffectClass를 지정한 경우만)
      *  - 양   : 든 무기의 FableGainOnAttack x 히트 데이터 FableGainRatio (원작 _attack_gain_frenzy_point_ratio / 1000, 0이면 충전 안 함)
@@ -79,7 +75,6 @@ private:
     float GetWeaponFableGainOnAttack() const;
 
 private:
->>>>>>> MenuItemSlot
     /* 발동 요청에 실린 질주 여부 (FROPGameplayAbilityTargetData_ComboStart). 없으면 false */
     static bool ReadSprintingFromEventData(const FGameplayEventData* TriggerEventData);
 
@@ -90,10 +85,6 @@ private:
      */
     bool AcceptSprintStart(bool bClientSprinting) const;
 
-<<<<<<< HEAD
->>>>>>> Stashed changes
-=======
->>>>>>> MenuItemSlot
     /* 키를 눌렀을 때의 처리 (바로 넘김 / 예약 / 무시) */
     void HandleInputPressed(const FGameplayTag& InputTag);
 

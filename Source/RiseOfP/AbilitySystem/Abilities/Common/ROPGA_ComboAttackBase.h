@@ -144,13 +144,7 @@ public:
     static void ApplyHitDamageSpec(const FGameplayEffectSpecHandle& SpecHandle, AActor* Target);
 
 private:
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-    /* 지금 액션 그룹에 낙하 공격(ComboData.FallAttack)이 지정돼 있고 그 몽타주가 있는지. 발동 전(CDO)에도 불리므로 ActorInfo만 쓴다 */
-=======
     /* 지금 액션 그룹에 낙하 공격(콤보 표의 FallAttack)이 지정돼 있고 그 몽타주가 있는지. 발동 전(CDO)에도 불리므로 ActorInfo만 쓴다 */
->>>>>>> MenuItemSlot
     bool HasFallAttack(const FGameplayAbilityActorInfo* ActorInfo) const;
 
     /*
@@ -169,10 +163,6 @@ private:
     UFUNCTION()
     void OnFallAttackLandedEvent(FGameplayEventData Payload);
 
-<<<<<<< HEAD
->>>>>>> Stashed changes
-=======
->>>>>>> MenuItemSlot
     /* 동작 몽타주 재생 (StartSection부터, NAME_None이면 처음부터). 이전 몽타주의 대기를 끝내고 새 몽타주로 넘어간다. 몽타주가 없으면 false */
     bool PlayComboMontage(const FName& ActionName, const FName& StartSection = NAME_None);
 
@@ -253,21 +243,12 @@ protected:
     /* 몽타주 재생 속도 */
     UPROPERTY(EditDefaultsOnly, Category = "Combo", meta = (ClampMin = "0.1"))
     float ComboMontagePlayRate = 1.f;
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-=======
 
     /* 읽을 콤보 표 (액션 그룹 ComboTables의 열쇠). 기본 Combo.Attack */
     UPROPERTY(EditDefaultsOnly, Category = "Combo", meta = (Categories = "Combo"))
     FGameplayTag ComboTableTag;
->>>>>>> MenuItemSlot
 
     /* 낙하 공격 : 착지 이벤트가 오지 않을 때 낙하 모드가 끝났는지 확인하는 간격 (초) */
     UPROPERTY(EditDefaultsOnly, Category = "Combo|Fall Attack", meta = (ClampMin = "0.01"))
     float FallAttackLandCheckInterval = 0.05f;
-<<<<<<< HEAD
->>>>>>> Stashed changes
-=======
->>>>>>> MenuItemSlot
 };
