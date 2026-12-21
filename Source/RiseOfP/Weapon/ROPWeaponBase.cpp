@@ -5,6 +5,7 @@
 #include <Components/SceneComponent.h>
 #include <Components/SkeletalMeshComponent.h>
 #include <Components/CapsuleComponent.h>
+#include <Sound/SoundBase.h>
 
 AROPWeaponBase::AROPWeaponBase()
 {
@@ -47,9 +48,56 @@ void AROPWeaponBase::OnConstruction(const FTransform& Transform)
 
     SnapMeshAttachment();
 }
+
+void AROPWeaponBase::BeginPlay()
+{
+    Super::BeginPlay();
+
+    StartHandleDecorationPhysics();
+}
 #pragma endregion
 
 #pragma region[Member Functions]
+void AROPWeaponBase::StartHandleDecorationPhysics()
+{
+    if (HandleDecorationPhysicsBoneName.IsNone())
+    {
+        return;
+    }
+
+    /* 보이는 연출 전용 : 화면이 없는 데디케이티드 서버에서는 계산하지 않는다 */
+    if (GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    if (!HandleMeshComponent->GetSkeletalMeshAsset() || !HandleMeshComponent->GetPhysicsAsset())
+    {
+        return;
+    }
+
+    if (HandleMeshComponent->GetBoneIndex(HandleDecorationPhysicsBoneName) == INDEX_NONE)
+    {
+        return;
+    }
+
+    /*
+     * 바디를 만들려면 콜리전이 켜져 있어야 한다. 물리 전용으로 켜고 모든 채널을 무시해
+     * 캐릭터 / 월드 / 트레이스와는 부딪히지 않게 한다 (바디끼리는 컨스트레인트로만 이어진다)
+     */
+    HandleMeshComponent->SetCollisionObjectType(ECC_PhysicsBody);
+    HandleMeshComponent->SetCollisionResponseToAllChannels(ECR_Ignore);
+    HandleMeshComponent->SetCollisionEnabled(ECollisionEnabled::PhysicsOnly);
+
+    if (HandleMeshComponent->Bodies.Num() == 0)
+    {
+        HandleMeshComponent->RecreatePhysicsState();
+    }
+
+    HandleMeshComponent->SetAllBodiesBelowSimulatePhysics(HandleDecorationPhysicsBoneName, true, true);
+}
+
+
 void AROPWeaponBase::SnapMeshAttachment()
 {
     if (!bSnapMeshAttachment)
@@ -90,5 +138,42 @@ void AROPWeaponBase::SnapMeshAttachment()
         const FTransform SocketInComponent = BladeMeshComponent->GetSocketTransform(HandleAttachSocketName, RTS_Component);
         BladeMeshComponent->SetRelativeTransform(SocketInComponent.Inverse());
     }
+}
+#pragma endregion
+
+#pragma region[Sound]
+USoundBase* AROPWeaponBase::FindSwingSound(EROPSkillMotionType MotionType, EROPSwingSoundWeight Weight) const
+{
+    const FROPSwingSoundSet* Found = SwingSounds.Find(MotionType);
+    return Found ? Found->GetSound(Weight) : nullptr;
+}
+
+USceneComponent* AROPWeaponBase::GetSwingSoundAttachComponent(FName& OutSocketName) const
+{
+    OutSocketName = NAME_None;
+
+    /* 소켓이 있는 메시 (날 먼저) */
+    if (false == SwingSoundSocketName.IsNone())
+    {
+        for (USkeletalMeshComponent* MeshComponent : { BladeMeshComponent.Get(), HandleMeshComponent.Get() })
+        {
+            if (MeshComponent && MeshComponent->GetSkeletalMeshAsset() && MeshComponent->DoesSocketExist(SwingSoundSocketName))
+            {
+                OutSocketName = SwingSoundSocketName;
+                return MeshComponent;
+            }
+        }
+    }
+
+    /* 소켓이 없으면 메시가 있는 날 / 손잡이 원점 */
+    for (USkeletalMeshComponent* MeshComponent : { BladeMeshComponent.Get(), HandleMeshComponent.Get() })
+    {
+        if (MeshComponent && MeshComponent->GetSkeletalMeshAsset())
+        {
+            return MeshComponent;
+        }
+    }
+
+    return SceneRootComponent;
 }
 #pragma endregion

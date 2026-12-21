@@ -153,13 +153,23 @@ public:
     UFUNCTION(Exec)
     void ROPReviveSelf();
 
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> MenuItemSlot
     /* 내 캐릭터를 낙사 처리한다 (맵 밖으로 떨어진 것과 같은 처리 : 마지막 안전 지점으로 되돌리고 기절) */
     UFUNCTION(Exec)
     void ROPFellOutSelf();
 
+<<<<<<< HEAD
 >>>>>>> Stashed changes
+=======
+    /* 내 페이블에 점수를 더한다 (음수면 뺀다, 0 / 생략이면 한 칸). 0 ~ 최대로 잘린다 */
+    UFUNCTION(Exec)
+    void ROPAddFable(float Amount = 0.f);
+
+>>>>>>> MenuItemSlot
 private:
     /* 클라이언트면 명령을 서버로 넘기고 true를 반환한다 */
     bool ForwardTestCommandToServer(const FString& Command);

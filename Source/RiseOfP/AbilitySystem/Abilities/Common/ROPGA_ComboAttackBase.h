@@ -19,7 +19,7 @@ struct FROPSkillHitRow;
 /**
  * 콤보 공격 Ability 베이스 (플레이어 / 몬스터 공용)
  *
- * 아바타의 현재 액션 그룹(UROPActionGroupData)에서 콤보 연결(ComboData)과 몽타주(ActionMontages)를 읽는다.
+ * 아바타의 현재 액션 그룹(UROPActionGroupData)에서 콤보 연결(ComboTables[ComboTableTag])과 몽타주(Actions)를 읽는다.
  *  1. ResolveStartAction()으로 시작 동작을 정하고 그 몽타주를 재생한다 (기본 : 시작 입력 태그 + 캐릭터 태그, 몬스터 : 이벤트로 받은 동작 이름).
  *     다음 동작으로 넘어갈 때는 연결의 StartSection부터 재생한다.
  *  2. 넘김 태스크(UROPAbilityTask_AdvanceCombo)가 다음 동작을 알려 주면 그 몽타주로 넘어간다.
@@ -74,7 +74,7 @@ protected:
     /* 어떤 입력으로 콤보를 시작했는지. 서버와 조작 중인 클라이언트에서 같은 값이 나와야 한다 (기본 ResolveStartAction이 쓴다) */
     virtual FGameplayTag GetStartInputTag(const FGameplayEventData* TriggerEventData) const { return FGameplayTag(); }
 
-    /* 시작 동작 이름. 기본 : ComboData.Starts에서 시작 입력 태그와 캐릭터 태그로 찾는다. 없으면 NAME_None (발동 취소) */
+    /* 시작 동작 이름. 기본 : 콤보 표의 Starts에서 시작 입력 태그와 캐릭터 태그로 찾는다. 없으면 NAME_None (발동 취소) */
     virtual FName ResolveStartAction(const FGameplayEventData* TriggerEventData, const FROPComboData& ComboData, const FGameplayTagContainer& OwnerTags) const;
 
     /* 다음 동작으로 넘어간 직후 호출된다 (새 몽타주 재생을 시작한 뒤) */
@@ -86,6 +86,9 @@ protected:
     /* 현재 동작의 몽타주에서 입력 구간이 닫혔을 때 호출된다 (닫힌 구간 태그).
        다음 동작으로 넘어가 구간 목록이 비워지는 경우에는 호출되지 않는다 (그때는 OnComboAdvanced) */
     virtual void OnInputWindowClosed(const FGameplayTag& WindowTag) {}
+
+    /* 낙하 공격이 착지해서 착지 섹션으로 넘어간 직후 호출된다 (조작 중인 머신과 서버 각자) */
+    virtual void OnFallAttackLanded() {}
 
     /* 현재 동작의 몽타주에서 그 입력 구간이 지금 열려 있는지 여부 */
     virtual bool IsInputWindowOpen(const FGameplayTag& WindowTag) const override;
@@ -99,7 +102,7 @@ protected:
     /* 넘김 태스크 (Ability 실행 중에만 유효) */
     FORCEINLINE UROPAbilityTask_AdvanceCombo* GetAdvanceComboTask() const { return AdvanceComboTask; }
 
-    /* 아바타의 현재 액션 그룹의 콤보 데이터. 없으면 nullptr */
+    /* 아바타의 현재 액션 그룹에서 ComboTableTag의 콤보 표. 없으면 nullptr */
     const FROPComboData* GetComboData() const;
 
     /* 공격이 대상에 맞았을 때 데미지 적용 (서버, 히트 태스크의 OnHit에서 호출)
@@ -124,9 +127,16 @@ protected:
     /* 스태미나가 남아 있는지 (스태미나 Attribute가 없거나 StaminaCostEffectClass가 비어 있으면 true) */
     bool HasStaminaForAction(const UAbilitySystemComponent* ASC) const;
 
+    /* 이 연결로 다음 동작에 넘어갈 수 있는지 (넘김 태스크가 조작 중인 클라이언트와 서버에서 각각 묻는다).
+       기본 : 스태미나가 남아 있어야 한다. 자식이 조건을 더한다 (페이블아츠 : 다음 동작의 필요 칸) */
+    virtual bool CanAdvanceToLink(const FROPComboLink& Link) const;
+
     /* 이 타격의 스태미나 소모량 (양수). 지금은 임시 고정값(TempStaminaCost).
        이후 : SkillHitRow의 고정값 + 무기 기준 소모량 x SkillHitRow의 배율 */
     virtual float ResolveStaminaCost(int32 HitIndex, const FROPSkillHitRow* SkillHitRow) const;
+
+    /* ApplyHitDamage에서 대상에게 데미지를 적용한 직후 (서버). 자식이 타격 결과로 할 일을 넣는다 (플레이어 : 페이블 충전) */
+    virtual void OnHitDamageApplied(const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow) {}
 
 public:
     /* 확정 : 만든 데미지 스펙을 대상에 적용 (서버)
@@ -134,9 +144,13 @@ public:
     static void ApplyHitDamageSpec(const FGameplayEffectSpecHandle& SpecHandle, AActor* Target);
 
 private:
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
     /* 지금 액션 그룹에 낙하 공격(ComboData.FallAttack)이 지정돼 있고 그 몽타주가 있는지. 발동 전(CDO)에도 불리므로 ActorInfo만 쓴다 */
+=======
+    /* 지금 액션 그룹에 낙하 공격(콤보 표의 FallAttack)이 지정돼 있고 그 몽타주가 있는지. 발동 전(CDO)에도 불리므로 ActorInfo만 쓴다 */
+>>>>>>> MenuItemSlot
     bool HasFallAttack(const FGameplayAbilityActorInfo* ActorInfo) const;
 
     /*
@@ -155,7 +169,10 @@ private:
     UFUNCTION()
     void OnFallAttackLandedEvent(FGameplayEventData Payload);
 
+<<<<<<< HEAD
 >>>>>>> Stashed changes
+=======
+>>>>>>> MenuItemSlot
     /* 동작 몽타주 재생 (StartSection부터, NAME_None이면 처음부터). 이전 몽타주의 대기를 끝내고 새 몽타주로 넘어간다. 몽타주가 없으면 false */
     bool PlayComboMontage(const FName& ActionName, const FName& StartSection = NAME_None);
 
@@ -206,6 +223,18 @@ private:
     /* 현재 동작에서 이미 스태미나를 소모한 타격 번호들 (서버). 동작이 바뀌면 비운다 */
     TSet<int32> StaminaConsumedHitIndices;
 
+    /* 이번 발동이 낙하 공격으로 시작했는지 (ActivateAbility에서 정한다) */
+    bool bFallAttack = false;
+
+    /* 낙하 공격이 이미 착지 섹션으로 넘어갔는지 (한 번만 넘긴다) */
+    bool bFallAttackLanded = false;
+
+    /* 내려찍기 동안 붙인 State.Movement.Immobile을 떼야 하는지 */
+    bool bAddedFallAttackImmobileTag = false;
+
+    /* 착지 이벤트가 오지 않을 때를 대비한 확인 타이머 */
+    FTimerHandle FallAttackLandCheckTimerHandle;
+
 protected:
     /* 맞았을 때 적용할 데미지 GE (SetByCaller Data.Damage) */
     UPROPERTY(EditDefaultsOnly, Category = "Combo|Hit")
@@ -224,11 +253,21 @@ protected:
     /* 몽타주 재생 속도 */
     UPROPERTY(EditDefaultsOnly, Category = "Combo", meta = (ClampMin = "0.1"))
     float ComboMontagePlayRate = 1.f;
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+
+    /* 읽을 콤보 표 (액션 그룹 ComboTables의 열쇠). 기본 Combo.Attack */
+    UPROPERTY(EditDefaultsOnly, Category = "Combo", meta = (Categories = "Combo"))
+    FGameplayTag ComboTableTag;
+>>>>>>> MenuItemSlot
 
     /* 낙하 공격 : 착지 이벤트가 오지 않을 때 낙하 모드가 끝났는지 확인하는 간격 (초) */
     UPROPERTY(EditDefaultsOnly, Category = "Combo|Fall Attack", meta = (ClampMin = "0.01"))
     float FallAttackLandCheckInterval = 0.05f;
+<<<<<<< HEAD
 >>>>>>> Stashed changes
+=======
+>>>>>>> MenuItemSlot
 };

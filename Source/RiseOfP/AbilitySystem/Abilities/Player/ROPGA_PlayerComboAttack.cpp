@@ -5,16 +5,33 @@
 #include <AbilitySystemComponent.h>
 #include <AbilitySystem/Defines/ROPAbilityStructs.h>
 #include <GlobalDefines/ROPGameplayTags.h>
+#include <GlobalDefines/ROPLogDefines.h>
 #include <FunctionLibrary/ROPGameplayFunctionLibrary.h>
 #include <MotionWarpingComponent.h>
 #include <GameFramework/CharacterMovementComponent.h>
 #include <Character/Player/ROPPlayerCharacter.h>
 #include <Character/Components/ROPTargetLockComponent.h>
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
 #include <Character/Components/ROPCharacterMovementComponent.h>
 #include <AbilitySystem/Defines/ROPComboNetDebug.h>
 >>>>>>> Stashed changes
+=======
+#include <Character/Components/ROPCharacterMovementComponent.h>
+#include <AbilitySystem/Defines/ROPComboNetDebug.h>
+#include <AbilitySystem/Attributes/ROPAttributeSetPlayer.h>
+#include <Character/Defines/ROPHitResult.h>
+#include <Data/SkillHit/ROPSkillHitRow.h>
+#include <Item/Data/Property/ROPItemProperty.h>
+#include <GameplayEffect.h>
+
+/* 페이블 충전 로그 (서버) : ROP.Debug.Fable 1 -> 퍼펙트 가드 충전(UROPPendingHitComponent)도 이 변수를 이름으로 찾아 쓴다 */
+static TAutoConsoleVariable<int32> CVarROPDebugFable(
+    TEXT("ROP.Debug.Fable"),
+    0,
+    TEXT("1 : 공격 / 퍼펙트 가드로 페이블을 채울 때 로그를 남긴다 (서버)"));
+>>>>>>> MenuItemSlot
 
 UROPGA_PlayerComboAttack::UROPGA_PlayerComboAttack()
 {
@@ -125,6 +142,85 @@ FGameplayTag UROPGA_PlayerComboAttack::GetStartInputTag(const FGameplayEventData
     return TriggerEventData->EventTag;
 }
 
+void UROPGA_PlayerComboAttack::FillActivationEventData(const FGameplayAbilityActorInfo* ActorInfo, FGameplayEventData& EventData) const
+{
+    /* 발동 전이라 CDO에서 불린다. 넘겨받은 ActorInfo만 쓴다 */
+    const UROPCharacterMovementComponent* MoveComp = ActorInfo ? Cast<UROPCharacterMovementComponent>(ActorInfo->MovementComponent.Get()) : nullptr;
+    if (!MoveComp)
+    {
+        return;
+    }
+
+    /* TargetData는 핸들이 소유한다 (핸들이 사라질 때 해제) */
+    FROPGameplayAbilityTargetData_ComboStart* StartData = new FROPGameplayAbilityTargetData_ComboStart();
+    StartData->bSprinting = MoveComp->WasSprintMovingWithin(SprintAttackGraceTime);
+
+    EventData.TargetData.Add(StartData);
+}
+
+bool UROPGA_PlayerComboAttack::ReadSprintingFromEventData(const FGameplayEventData* TriggerEventData)
+{
+    if (!TriggerEventData)
+    {
+        return false;
+    }
+
+    for (int32 Index = 0; Index < TriggerEventData->TargetData.Num(); ++Index)
+    {
+        const FGameplayAbilityTargetData* Data = TriggerEventData->TargetData.Get(Index);
+        if (Data && Data->GetScriptStruct() == FROPGameplayAbilityTargetData_ComboStart::StaticStruct())
+        {
+            return static_cast<const FROPGameplayAbilityTargetData_ComboStart*>(Data)->bSprinting;
+        }
+    }
+
+    return false;
+}
+
+FName UROPGA_PlayerComboAttack::ResolveStartAction(const FGameplayEventData* TriggerEventData, const FROPComboData& ComboData, const FGameplayTagContainer& OwnerTags) const
+{
+    const bool bClientSprinting = ReadSprintingFromEventData(TriggerEventData);
+    const bool bSprintAccepted = AcceptSprintStart(bClientSprinting);
+
+    FName StartAction;
+    if (bSprintAccepted)
+    {
+        /* 조건 태그는 시작 동작을 고르는 데만 쓴다 (ASC에는 붙이지 않는다) */
+        FGameplayTagContainer StartTags = OwnerTags;
+        StartTags.AddTag(ROPGameplayTags::State_Sprint_Recent);
+        StartAction = ComboData.FindStartAction(GetStartInputTag(TriggerEventData), StartTags);
+    }
+    else
+    {
+        StartAction = Super::ResolveStartAction(TriggerEventData, ComboData, OwnerTags);
+    }
+
+    /* 확인용 (ROP.Debug.ComboNet) : 받은 질주 여부, 받아들였는지, 고른 시작 동작. 조작 중인 클라이언트와 서버가 같아야 한다 */
+    ROP_COMBO_NET_LOG(GetAvatarActorFromActorInfo(), TEXT("ComboStart input=%s sprinting=%d accepted=%d start=%s"),
+        TriggerEventData ? *TriggerEventData->EventTag.ToString() : TEXT("None"), bClientSprinting ? 1 : 0, bSprintAccepted ? 1 : 0, *StartAction.ToString());
+
+    return StartAction;
+}
+
+bool UROPGA_PlayerComboAttack::AcceptSprintStart(bool bClientSprinting) const
+{
+    if (!bClientSprinting)
+    {
+        return false;
+    }
+
+    /* 직접 판정한 머신은 그대로 쓴다 */
+    if (IsLocallyControlled())
+    {
+        return true;
+    }
+
+    /* 원격 플레이어의 요청 : 서버 자기 기록으로 확인한다 */
+    const FGameplayAbilityActorInfo* ActorInfo = GetCurrentActorInfo();
+    const UROPCharacterMovementComponent* MoveComp = ActorInfo ? Cast<UROPCharacterMovementComponent>(ActorInfo->MovementComponent.Get()) : nullptr;
+    return MoveComp && MoveComp->WasSprintMovingWithin(ServerSprintAttackTolerance);
+}
+
 void UROPGA_PlayerComboAttack::OnComboAdvanced(const FName& NewAction)
 {
     Super::OnComboAdvanced(NewAction);
@@ -133,6 +229,14 @@ void UROPGA_PlayerComboAttack::OnComboAdvanced(const FName& NewAction)
     ReservedInputTag = FGameplayTag();
 
     /* 새 몽타주의 회전 구간이 쓸 방향 (넘어가는 순간의 잠금 대상 / 입력 방향) */
+    UpdateAttackFacingWarpTarget();
+}
+
+void UROPGA_PlayerComboAttack::OnFallAttackLanded()
+{
+    Super::OnFallAttackLanded();
+
+    /* 발동할 때 정한 방향은 떨어지기 전 것이다. 착지 순간의 잠금 대상 / 입력 방향으로 다시 정한다 */
     UpdateAttackFacingWarpTarget();
 }
 
@@ -296,3 +400,57 @@ void UROPGA_PlayerComboAttack::TryChargeCancel()
     ReservedInputTag = FGameplayTag();
     TryAdvance(*Link);
 }
+
+#pragma region[Fable]
+void UROPGA_PlayerComboAttack::OnHitDamageApplied(const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow)
+{
+    Super::OnHitDamageApplied(HitResult, SkillHitRow);
+
+    ApplyFableGainOnHit(HitResult, SkillHitRow);
+}
+
+void UROPGA_PlayerComboAttack::ApplyFableGainOnHit(const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow)
+{
+    if (!FableGainEffectClass)
+    {
+        return;
+    }
+
+    UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
+    if (nullptr == ASC || nullptr == ASC->GetSet<UROPAttributeSetPlayer>())
+    {
+        return;
+    }
+
+    const float GainRatio = SkillHitRow ? SkillHitRow->FableGainRatio : 0.f;
+    const float WeaponGain = GetWeaponFableGainOnAttack();
+    const float Gain = WeaponGain * GainRatio;
+
+    if (CVarROPDebugFable.GetValueOnGameThread() >= 1)
+    {
+        UE_LOG(LogROPAbility, Log, TEXT("Fable gain (attack) : %s -> %s (Row : %s, Weapon : %.0f x Ratio : %.3f = %.1f)"),
+            *GetNameSafe(GetAvatarActorFromActorInfo()), *GetNameSafe(HitResult.Target.Get()), *HitResult.SkillHitRowName.ToString(),
+            WeaponGain, GainRatio, Gain);
+    }
+
+    if (Gain <= 0.f)
+    {
+        return;
+    }
+
+    const FGameplayEffectSpecHandle SpecHandle = MakeOutgoingGameplayEffectSpec(FableGainEffectClass, GetAbilityLevel());
+    if (!SpecHandle.IsValid())
+    {
+        return;
+    }
+
+    SpecHandle.Data->SetSetByCallerMagnitude(ROPGameplayTags::Data_Fable_Gain, Gain);
+    ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+}
+
+float UROPGA_PlayerComboAttack::GetWeaponFableGainOnAttack() const
+{
+    const FROPItemProperty_Weapon* Weapon = UROPGameplayFunctionLibrary::GetEquippedWeaponProperty(GetAvatarActorFromActorInfo());
+    return Weapon ? Weapon->FableGainOnAttack : 0.f;
+}
+#pragma endregion

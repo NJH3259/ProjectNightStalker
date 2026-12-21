@@ -30,6 +30,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_TargetLock_Switch);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_Interact);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_SelfRevive);
+    /* 페이블아츠 (원작 F / 패드 Y). 가드를 누르고 있으면 손잡이, 아니면 날 페이블아츠 (어빌리티가 State.Guard.InputPress로 가른다) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_FableArt);
 #pragma endregion
 
 #pragma region [Monster]
@@ -64,6 +66,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_MonsterOpening);
     /* 퀵슬롯 아이템 사용(UROPGA_QuickSlotUse) : 기절 / 소생 / 상호작용이 끊고 막도록 Ability.Action 아래에 둔다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Item);
+    /* 페이블아츠 (UROPGA_PlayerFableArt, 실행 중 State.UseAbility.FableArt) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_FableArt);
 
     /* 모드 : 켜 두는 상태. 행동과 따로 끊을지 정한다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Mode);
@@ -76,6 +80,14 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_Death);
     /* 기절 중 스스로 일어나기 (기절 상태에서 발동하므로 Action이 아니라 Reaction 아래) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_SelfRevive);
+    /* 피격 리액션 : 공격에 맞아 경직·넉백 등 (기절·사망 중에는 발동하지 않음) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_Hit);
+    /* 낙하 : 바닥이 없어져 떨어지는 동안 (UROPGA_Falling) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_Falling);
+    /* 착지 : 낙하 뒤 바닥에 닿았을 때의 착지 동작 (UROPGA_Land) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_Land);
+    /* 낙하 피해 : 착지·낙사 때 서버가 피해를 계산해 적용 (UROPGA_FallDamage, 서버 전용) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_FallDamage);
 #pragma endregion
 
 #pragma region [State]
@@ -85,6 +97,9 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Sprint_Block);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Sprint_Block_Exhausted);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Sprint_Sprinting);
+    /* 방금까지 질주 중이었음 (질주 공격 시작 조건). ASC에는 붙지 않는다 —
+       플레이어 콤보 공격이 시작 동작을 고를 때만 캐릭터 태그 사본에 더한다 (UROPGA_PlayerComboAttack::ResolveStartAction) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Sprint_Recent);
     /* 스태미나 자연 회복 정지 (몽타주의 "Stamina Regen Block (ROP)" 구간 동안 콤보 어빌리티가 적용하는 GE_StaminaRegenBlock이 부여한다. GE_StaminaRegen이 이 태그가 있으면 멈춘다) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Stamina);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Stamina_RegenBlock);
@@ -103,8 +118,13 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_UseAbility_Attack);
     /* 회피 중 (UROPGA_Dodge 실행 중, ActivationOwnedTags). State.UseAbility 아래라 가드 / 질주 상태가 꺼진다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_UseAbility_Dodge);
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+    /* 페이블아츠 중 (ActivationOwnedTags). State.UseAbility 아래라 가드 / 질주 상태가 꺼진다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_UseAbility_FableArt);
+>>>>>>> MenuItemSlot
     /* 반응 중 : 의지와 무관하게 몸에 일어나는 일을 겪는 동안 (Ability.Reaction 어빌리티가 붙임).
        State.Action(걸으며 하는 행동)·State.UseAbility(직접 쓴 전신 동작)와 구분되는 가지. 행동 어빌리티는 이 가지를 발동 차단에 넣는다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction);
@@ -114,7 +134,10 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_Landing);
     /* 일어나는 중 : 소생되어 일어나는 몽타주 동안 (UROPGA_Revived) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_GettingUp);
+<<<<<<< HEAD
 >>>>>>> Stashed changes
+=======
+>>>>>>> MenuItemSlot
     /* 무적 (서버가 GE로 부여, 모든 클라이언트에 복제). 피격 판정이 맞는 순간에 본다.
        종류별 하위 태그 : Dodge = 회피 몽타주의 무적 구간 (타격 데이터의 bIgnoreDodge가 무시할 수 있는 무적).
        임시 이름 : 판정 담당과 합의되면 바꾼다 */
@@ -126,6 +149,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Downed);
     /* 기절 몽타주가 끝나 자리 잡음 (로컬 루즈 태그, 서버·조작 중인 클라이언트 각각). 이때부터 셀프 소생 가능. 기절이 끝나면 뗀다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Downed_Settled);
+    /* 제자리 기절 : 쓰러짐 몽타주의 루트 이동을 쓰지 않는다 (낙사로 되돌려진 자리에서 쓰러질 때. 이동 컴포넌트가 배율 0으로 둔다) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Downed_InPlace);
     /* 동료가 일으키는 중 (서버가 소생 Ability 동안 기절한 쪽 ASC에 붙이고 모두에게 복제). 셀프 소생·다른 동료의 소생을 막는다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Downed_BeingRevived);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Dead);
@@ -137,6 +162,21 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_FallDirection);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_FallDirection_Front);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_FallDirection_Back);
+
+    /* 피격 몽타주를 막는 상태 (서버 판정용 루즈 태그, 복제 안 함).
+       SuperArmor = 모든 피격 몽타주 막음 (히트 데이터 bIgnoreSuperArmor면 뚫림) / 원작 ActionStateInfo SuperArmor
+       Immune.HitAction.* = 모션 종류별 면역 / 원작 ImmuneInfo _hit_action_dmg_stand·knock_back·down_away_up·down_drag_stamp
+       Immune.Tough = 강인도가 깎이지 않음(4-4), Immune.EndureAnim = 움찔 애디티브도 안 함(4-5) / 원작 Immune_Tough, Ignore_Endure_Anim
+       붙이는 곳 : 몽타주 구간 State Tags (ROP), 몬스터 스킬 데이터 ImmuneTags */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_SuperArmor);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Immune);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Immune_HitAction);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Immune_HitAction_Stand);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Immune_HitAction_KnockBack);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Immune_HitAction_DownAwayUp);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Immune_HitAction_DownDragStamp);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Immune_Tough);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Immune_EndureAnim);
 #pragma endregion
 
 #pragma region [InputWindow]
@@ -152,10 +192,23 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_Dodge);
     /* 연속 회피(구르기) 입력 적용 구간 (원작 ApplyInput_DoubleDash). 대시 초반의 짧은 구간. 이때 회피를 누르면 구르기로 이어진다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_DoubleDodge);
+    /* 페이블아츠 입력 적용 구간 (원작 ApplyInput_Frenzy). 일반 공격·대시 중이면 끊고 페이블아츠로, 페이블아츠 중이면 다음 타로 넘어간다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_FableArt);
+    /* 손잡이 페이블아츠 입력 적용 구간 (원작 AllowInput_FableHandle). 이 구간이 열려 있으면 실행 중인 동작을 끊고 손잡이 페이블아츠를 쓸 수 있다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_FableHandle);
     /* 이동 허용 구간 (원작 AllowInput_Move). 이 구간이 열려 있을 때 이동 입력이 있으면 실행 중인 동작을 끝내고 평소 이동으로 돌아간다.
        (넘어갈 다음 동작이 없다는 점이 Apply 구간과 다르다. UROPCharacterMovementComponent의 Move Cancel 참고) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Allow);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Allow_Move);
+#pragma endregion
+
+#pragma region [Combo]
+    /* 콤보 표 종류 (액션 그룹 UROPActionGroupData::ComboTables의 키). 콤보 어빌리티는 자기 ComboTableTag의 표만 읽는다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Combo);
+    /* 일반 공격 콤보 (플레이어 약·강·차지 공격, 몬스터 스킬 연결) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Combo_Attack);
+    /* 페이블아츠 콤보 (입력 Input.Ability.FableArt) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Combo_FableArt);
 #pragma endregion
 
 #pragma region [DefenseWindow]
@@ -175,6 +228,9 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Common_Health);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Common_AttackPower);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Common_Defense);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Common_Tough);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Common_ToughRestore);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Common_ToughRecoveryDelay);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Player);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Player_Stamina);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Player_Fable);
@@ -184,6 +240,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Damage);
     /* 회복량 비율 -> 최대 체력 비율 (회복 GE의 SetByCaller) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_HealRatio);
+    /* 페이블 증감량 (GE_FableGain의 SetByCaller, 충전 양수 / 페이블아츠 소모 음수) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Fable_Gain);
 #pragma endregion
 
 #pragma region [Event]
@@ -196,10 +254,18 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Movement_SprintEnd);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Movement_GuardStart);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Movement_GuardEnd);
+    /* 낙하 시작 : 바닥까지 일정 높이 이상인 낙하가 시작됨 (이동 컴포넌트가 보냄) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Movement_FallStart);
+    /* 착지 : 낙하 뒤 바닥에 닿음. EventMagnitude = 떨어진 높이(cm) (이동 컴포넌트가 보냄) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Movement_Landed);
+    /* 낙사 : 맵 밖(KillZ / KillZVolume)으로 떨어져 마지막 안전 지점으로 되돌려짐 (플레이어 캐릭터가 서버에서 보냄) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Movement_FellOut);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Health);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Health_Depleted);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Death);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Revive);
+    /* 공격이 맞고 데미지가 확정됨 (서버) → 피격 리액션 Ability 발동. EventMagnitude = 피격 모션·방향 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Hit);
     /* 기절 몽타주 끝 노티파이가 보낸다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Downed_Settled);
 
@@ -301,6 +367,10 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Type_Element_Fire);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Type_Element_Electric);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Type_Element_Acid);
+    /* 낙하 피해 (피해 GE Spec에 동적으로 붙는다). Heavy = 강착지 높이 이상, OutOfWorld = 낙사 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Type_Fall);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Type_Fall_Heavy);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Damage_Type_Fall_OutOfWorld);
 #pragma endregion
 
 #pragma region [UI]
@@ -322,13 +392,20 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(HitZone_Part_Leg);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(HitZone_Part_WeakPoint);
 #pragma endregion
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> MenuItemSlot
 
 #pragma region [GameplayCue]
     /* 피격 움찔 애디티브 (BS_Endure). 서버가 맞은 캐릭터 ASC로 실행 -> 각 클라이언트가 PlayHitAdditive
        파라미터 : Normal = (오른쪽, 앞, 0) 피격 방향, RawMagnitude = 재생 속도 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameplayCue_Character_HitAdditive);
 #pragma endregion
+<<<<<<< HEAD
 >>>>>>> Stashed changes
 }
+=======
+}
+>>>>>>> MenuItemSlot

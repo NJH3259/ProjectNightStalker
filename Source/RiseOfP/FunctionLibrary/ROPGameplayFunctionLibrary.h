@@ -22,6 +22,7 @@ class AROPGameStateBase;
 class AROPHUD;
 class USkeletalMeshComponent;
 struct FAnimNotifyEventReference;
+struct FROPItemProperty_Weapon;
 
 /**
  * 게임플레이 시스템에서 공통으로 사용하는 유틸리티 함수 라이브러리
@@ -43,6 +44,9 @@ public:
     /* Pawn, Controller, PlayerState등의 참조관계에서 EquipmentActorComponent를 찾아서 반환 */
     UFUNCTION(BlueprintPure, Category = "ROP|FunctionLibrary")
     static UROPEquipmentActorComponent* GetEquipmentActorComponent(const AActor* Actor);
+
+    /* 지금 든 무기(Weapons 슬롯)의 무기 속성. 무기가 없거나 아이템 데이터가 아직 로드되지 않았으면 nullptr (C++ 전용) */
+    static const FROPItemProperty_Weapon* GetEquippedWeaponProperty(const AActor* Actor);
 
     /* Pawn, Controller, PlayerState등의 참조관계에서 ActionGroupComponent를 찾아서 반환 */
     UFUNCTION(BlueprintPure, Category = "ROP|FunctionLibrary")
@@ -125,6 +129,18 @@ public:
     {
         return Cast<T>(GetROPGameState(WorldContextObject));
     }
+
+    /*
+     * C++ 전용 : 소생 비용(공유 소생 게이지)을 낼 수 있는지. 어빌리티 발동 검사용 (모든 머신, 클라이언트는 복제된 값 기준).
+     * bSelfRevive : true = 셀프 소생 비용, false = 동료 소생 비용
+     *
+     * 인게임 GameState(AROPGSInGame)가 있으면 소생 가능한 단계인지와 게이지를 본다.
+     * 인게임 GameState가 없는 맵(개발용 맵 등 소생 게이지 체계가 없는 곳)에서는 비용 없이 통과시킨다 (출시 빌드 제외).
+     */
+    static bool CanPayReviveCost(const UObject* WorldContextObject, bool bSelfRevive);
+
+    /* C++ 전용 : 소생 비용을 실제로 낸다 (서버 전용). 낼 수 없으면 차감하지 않고 false. 규칙은 CanPayReviveCost와 같다 */
+    static bool TryPayReviveCost(const UObject* WorldContextObject, bool bSelfRevive);
 
 public:
     /*

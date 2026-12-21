@@ -4,11 +4,13 @@
 
 #include <CoreMinimal.h>
 #include <GameFramework/Actor.h>
+#include <Animation/Defines/ROPSwingSoundTypes.h>
 #include "ROPWeaponBase.generated.h"
 
 class USceneComponent;
 class USkeletalMeshComponent;
 class UCapsuleComponent;
+class USoundBase;
 
 /**
  * 무기 액터 베이스 클래스 (원작 ALWeapon / BP_Weapon_Base 대응)
@@ -32,6 +34,7 @@ public:
 #pragma region[Parent Functions Override]
 public:
     virtual void OnConstruction(const FTransform& Transform) override;
+    virtual void BeginPlay() override;
 #pragma endregion
 
 #pragma region[Member Functions]
@@ -43,9 +46,18 @@ public:
     UCapsuleComponent* GetHandleCollisionComponent() const { return HandleCollisionComponent; }
     UCapsuleComponent* GetBladeCollisionComponent() const { return BladeCollisionComponent; }
 
+    /* 동작 종류·굵기에 맞는 휘두름 소리 (Swing SFX 노티파이가 사용). 없으면 nullptr */
+    USoundBase* FindSwingSound(EROPSkillMotionType MotionType, EROPSwingSoundWeight Weight) const;
+
+    /* 휘두름 소리를 붙일 컴포넌트와 소켓. 날 → 손잡이 순으로 SwingSoundSocketName 소켓이 있는 메시, 없으면 메시가 있는 날 / 손잡이 원점 */
+    USceneComponent* GetSwingSoundAttachComponent(FName& OutSocketName) const;
+
 protected:
     /* 손잡이 / 날 메시를 소켓 기준으로 조립 (OnConstruction에서 호출) */
     void SnapMeshAttachment();
+
+    /* 손잡이 메시의 장식 본(줄 등)을 피직스 에셋으로 물리 시뮬레이션 시작 (BeginPlay에서 호출, 데디케이티드 서버 제외) */
+    void StartHandleDecorationPhysics();
 #pragma endregion
 
 protected:
@@ -69,8 +81,11 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "Weapon|Attachment")
     bool bBladeFollowsHandlePose = false;
 
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> MenuItemSlot
     /*
      * 손잡이 메시에서 물리로 늘어지는 장식의 시작 본 (예: 장미검 줄 BN_Rope_01). 비우면 물리 시뮬레이션을 하지 않는다.
      * 이 본과 그 아래 본의 피직스 에셋 바디만 시뮬레이션하고, 나머지 바디(손잡이)는 그대로 손을 따라간다.
@@ -80,7 +95,21 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "Weapon|Physics")
     FName HandleDecorationPhysicsBoneName = NAME_None;
 
+<<<<<<< HEAD
 >>>>>>> Stashed changes
+=======
+    /*
+     * 동작 종류별 휘두름 소리 (원작 SwingSFXTable / SwingSFX_NPC_Table 의 이 무기 행들).
+     * 몽타주의 Swing SFX 노티파이가 캐릭터가 든 무기 액터의 이 표에서 고른다. 비우면 휘두름 소리 없음
+     */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Sound")
+    TMap<EROPSkillMotionType, FROPSwingSoundSet> SwingSounds;
+
+    /* 휘두름 소리를 붙일 무기 메시 소켓 (날 메시에서 먼저 찾는다) */
+    UPROPERTY(EditDefaultsOnly, Category = "Weapon|Sound")
+    FName SwingSoundSocketName = TEXT("Weapon_Spark");
+
+>>>>>>> MenuItemSlot
 protected:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Weapon|Component")
     TObjectPtr<USceneComponent> SceneRootComponent;
