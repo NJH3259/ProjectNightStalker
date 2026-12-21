@@ -51,6 +51,19 @@ protected:
     virtual void OnInputWindowOpened(const FGameplayTag& WindowTag) override;
 
 private:
+<<<<<<< Updated upstream
+=======
+    /* 발동 요청에 실린 질주 여부 (FROPGameplayAbilityTargetData_ComboStart). 없으면 false */
+    static bool ReadSprintingFromEventData(const FGameplayEventData* TriggerEventData);
+
+    /**
+     * 발동 요청의 질주 여부를 받아들일지.
+     *  - 직접 판정한 머신(조작 중인 클라이언트, 리슨 서버 호스트) : 받은 값 그대로
+     *  - 서버(원격 플레이어의 요청) : 서버 기록상 ServerSprintAttackTolerance초 안에 질주 이동이 있었을 때만
+     */
+    bool AcceptSprintStart(bool bClientSprinting) const;
+
+>>>>>>> Stashed changes
     /* 키를 눌렀을 때의 처리 (바로 넘김 / 예약 / 무시) */
     void HandleInputPressed(const FGameplayTag& InputTag);
 

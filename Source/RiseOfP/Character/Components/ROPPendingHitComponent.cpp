@@ -227,6 +227,15 @@ void UROPPendingHitComponent::ConfirmPendingHit(const FPendingHit& PendingHit, b
         UROPGA_ComboAttackBase::ApplyHitDamageSpec(PendingHit.SpecHandle, GetOwner());
     }
 
+<<<<<<< Updated upstream
+=======
+    // 피격 리액션 : 그대로 맞았을 때만
+    if (EROPPendingHitResult::Hit == Result)
+    {
+        UROPGA_HitReact::SendHitReactEvent(PendingHit.HitResult, PendingHit.SkillHitRow);
+    }
+
+>>>>>>> Stashed changes
     OnPendingHitResolved.Broadcast(PendingHit.HitResult, PendingHit.SkillHitRow, Result);
 }
 

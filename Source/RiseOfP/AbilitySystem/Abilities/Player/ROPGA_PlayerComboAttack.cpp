@@ -10,6 +10,11 @@
 #include <GameFramework/CharacterMovementComponent.h>
 #include <Character/Player/ROPPlayerCharacter.h>
 #include <Character/Components/ROPTargetLockComponent.h>
+<<<<<<< Updated upstream
+=======
+#include <Character/Components/ROPCharacterMovementComponent.h>
+#include <AbilitySystem/Defines/ROPComboNetDebug.h>
+>>>>>>> Stashed changes
 
 UROPGA_PlayerComboAttack::UROPGA_PlayerComboAttack()
 {

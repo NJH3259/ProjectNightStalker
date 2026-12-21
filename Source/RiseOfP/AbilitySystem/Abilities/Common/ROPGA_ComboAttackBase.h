@@ -134,6 +134,28 @@ public:
     static void ApplyHitDamageSpec(const FGameplayEffectSpecHandle& SpecHandle, AActor* Target);
 
 private:
+<<<<<<< Updated upstream
+=======
+    /* 지금 액션 그룹에 낙하 공격(ComboData.FallAttack)이 지정돼 있고 그 몽타주가 있는지. 발동 전(CDO)에도 불리므로 ActorInfo만 쓴다 */
+    bool HasFallAttack(const FGameplayAbilityActorInfo* ActorInfo) const;
+
+    /*
+     * 낙하 공격의 착지 처리.
+     * 낙하 루프 섹션이 반복되는 동안 착지를 기다렸다가(WaitFallAttackLanding) 착지 섹션으로 넘긴다(StartFallAttackLanding).
+     * 조작 중인 클라이언트와 서버가 각자 자기 착지 이벤트에 넘긴다 (같은 이동에서 넘어간다).
+     */
+    void WaitFallAttackLanding();
+    void StartFallAttackLanding();
+    void CheckFallAttackLanded();
+    bool IsAvatarFalling() const;
+
+    /* 내려찍기 동안 걷지 못하게 한다 (State.Movement.Immobile). 착지 섹션으로 넘어갈 때 붙이고, 다음 동작으로 넘어가거나 끝날 때 뗀다 */
+    void SetFallAttackImmobile(bool bImmobile);
+
+    UFUNCTION()
+    void OnFallAttackLandedEvent(FGameplayEventData Payload);
+
+>>>>>>> Stashed changes
     /* 동작 몽타주 재생 (StartSection부터, NAME_None이면 처음부터). 이전 몽타주의 대기를 끝내고 새 몽타주로 넘어간다. 몽타주가 없으면 false */
     bool PlayComboMontage(const FName& ActionName, const FName& StartSection = NAME_None);
 
@@ -202,4 +224,11 @@ protected:
     /* 몽타주 재생 속도 */
     UPROPERTY(EditDefaultsOnly, Category = "Combo", meta = (ClampMin = "0.1"))
     float ComboMontagePlayRate = 1.f;
+<<<<<<< Updated upstream
+=======
+
+    /* 낙하 공격 : 착지 이벤트가 오지 않을 때 낙하 모드가 끝났는지 확인하는 간격 (초) */
+    UPROPERTY(EditDefaultsOnly, Category = "Combo|Fall Attack", meta = (ClampMin = "0.01"))
+    float FallAttackLandCheckInterval = 0.05f;
+>>>>>>> Stashed changes
 };

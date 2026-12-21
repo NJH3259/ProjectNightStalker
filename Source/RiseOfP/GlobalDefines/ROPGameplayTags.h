@@ -103,6 +103,18 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_UseAbility_Attack);
     /* 회피 중 (UROPGA_Dodge 실행 중, ActivationOwnedTags). State.UseAbility 아래라 가드 / 질주 상태가 꺼진다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_UseAbility_Dodge);
+<<<<<<< Updated upstream
+=======
+    /* 반응 중 : 의지와 무관하게 몸에 일어나는 일을 겪는 동안 (Ability.Reaction 어빌리티가 붙임).
+       State.Action(걸으며 하는 행동)·State.UseAbility(직접 쓴 전신 동작)와 구분되는 가지. 행동 어빌리티는 이 가지를 발동 차단에 넣는다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction);
+    /* 낙하 중 (UROPGA_Falling 실행 중, ActivationOwnedTags) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_Falling);
+    /* 착지 동작 중 (UROPGA_Land 실행 중, ActivationOwnedTags) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_Landing);
+    /* 일어나는 중 : 소생되어 일어나는 몽타주 동안 (UROPGA_Revived) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_GettingUp);
+>>>>>>> Stashed changes
     /* 무적 (서버가 GE로 부여, 모든 클라이언트에 복제). 피격 판정이 맞는 순간에 본다.
        종류별 하위 태그 : Dodge = 회피 몽타주의 무적 구간 (타격 데이터의 bIgnoreDodge가 무시할 수 있는 무적).
        임시 이름 : 판정 담당과 합의되면 바꾼다 */
@@ -310,4 +322,13 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(HitZone_Part_Leg);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(HitZone_Part_WeakPoint);
 #pragma endregion
+<<<<<<< Updated upstream
+=======
+
+#pragma region [GameplayCue]
+    /* 피격 움찔 애디티브 (BS_Endure). 서버가 맞은 캐릭터 ASC로 실행 -> 각 클라이언트가 PlayHitAdditive
+       파라미터 : Normal = (오른쪽, 앞, 0) 피격 방향, RawMagnitude = 재생 속도 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(GameplayCue_Character_HitAdditive);
+#pragma endregion
+>>>>>>> Stashed changes
 }

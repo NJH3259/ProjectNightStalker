@@ -468,6 +468,24 @@ void AROPPlayerController::ROPKillSelf()
 #endif
 }
 
+<<<<<<< Updated upstream
+=======
+void AROPPlayerController::ROPFellOutSelf()
+{
+#if !UE_BUILD_SHIPPING
+    if (ForwardTestCommandToServer(TEXT("ROPFellOutSelf")))
+    {
+        return;
+    }
+
+    if (APawn* MyPawn = GetPawn())
+    {
+        MyPawn->FellOutOfWorld(*GetDefault<UDamageType>());
+    }
+#endif
+}
+
+>>>>>>> Stashed changes
 void AROPPlayerController::ROPReviveSelf()
 {
 #if !UE_BUILD_SHIPPING

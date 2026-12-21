@@ -45,6 +45,10 @@ UROPGA_Dodge::UROPGA_Dodge()
        (회피 중 다시 회피 / 구르기는 발동을 다시 하지 않고 이 어빌리티가 입력을 받아 직접 이어 간다. Chain 구역) */
     SetActivationCancelWindow(FGameplayTagContainer(ROPGameplayTags::InputWindow_Apply_Dodge), FGameplayTagContainer(ROPGameplayTags::State_UseAbility_Attack));
     CancelAbilitiesWithTag.AddTag(ROPGameplayTags::Ability_Action_Attack);
+<<<<<<< Updated upstream
+=======
+    CancelAbilitiesWithTag.AddTag(ROPGameplayTags::Ability_Reaction_Land);
+>>>>>>> Stashed changes
 
     /* 공격의 예약 구간에서 미리 누른 회피는 회피 구간이 열릴 때 발동한다 */
     SetReserveInputWhenBlocked(true);

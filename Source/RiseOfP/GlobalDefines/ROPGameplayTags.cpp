@@ -65,6 +65,13 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_Revived, "Ability.Reaction.Revived");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_Death, "Ability.Reaction.Death");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_SelfRevive, "Ability.Reaction.SelfRevive");
+<<<<<<< Updated upstream
+=======
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_Hit, "Ability.Reaction.Hit");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_Falling, "Ability.Reaction.Falling");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_Land, "Ability.Reaction.Land");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_FallDamage, "Ability.Reaction.FallDamage");
+>>>>>>> Stashed changes
 #pragma endregion
 
 #pragma region [State]
@@ -74,6 +81,10 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(State_Sprint_Block, "State.Sprint.Block");
     UE_DEFINE_GAMEPLAY_TAG(State_Sprint_Block_Exhausted, "State.Sprint.Block.Exhausted");
     UE_DEFINE_GAMEPLAY_TAG(State_Sprint_Sprinting, "State.Sprint.Sprinting");
+<<<<<<< Updated upstream
+=======
+    UE_DEFINE_GAMEPLAY_TAG(State_Sprint_Recent, "State.Sprint.Recent");
+>>>>>>> Stashed changes
     UE_DEFINE_GAMEPLAY_TAG(State_Stamina, "State.Stamina");
     UE_DEFINE_GAMEPLAY_TAG(State_Stamina_RegenBlock, "State.Stamina.RegenBlock");
     UE_DEFINE_GAMEPLAY_TAG(State_Guard, "State.Guard");
@@ -88,18 +99,41 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(State_UseAbility, "State.UseAbility");
     UE_DEFINE_GAMEPLAY_TAG(State_UseAbility_Attack, "State.UseAbility.Attack");
     UE_DEFINE_GAMEPLAY_TAG(State_UseAbility_Dodge, "State.UseAbility.Dodge");
+<<<<<<< Updated upstream
+=======
+    UE_DEFINE_GAMEPLAY_TAG(State_Reaction, "State.Reaction");
+    UE_DEFINE_GAMEPLAY_TAG(State_Reaction_Falling, "State.Reaction.Falling");
+    UE_DEFINE_GAMEPLAY_TAG(State_Reaction_Landing, "State.Reaction.Landing");
+    UE_DEFINE_GAMEPLAY_TAG(State_Reaction_GettingUp, "State.Reaction.GettingUp");
+>>>>>>> Stashed changes
     UE_DEFINE_GAMEPLAY_TAG(State_Invulnerable, "State.Invulnerable");
     UE_DEFINE_GAMEPLAY_TAG(State_Invulnerable_Dodge, "State.Invulnerable.Dodge");
     UE_DEFINE_GAMEPLAY_TAG(State_Dodge_Back, "State.Dodge.Back");
     UE_DEFINE_GAMEPLAY_TAG(State_TargetLock, "State.TargetLock");
     UE_DEFINE_GAMEPLAY_TAG(State_Downed, "State.Downed");
     UE_DEFINE_GAMEPLAY_TAG(State_Downed_Settled, "State.Downed.Settled");
+<<<<<<< Updated upstream
+=======
+    UE_DEFINE_GAMEPLAY_TAG(State_Downed_InPlace, "State.Downed.InPlace");
+>>>>>>> Stashed changes
     UE_DEFINE_GAMEPLAY_TAG(State_Downed_BeingRevived, "State.Downed.BeingRevived");
     UE_DEFINE_GAMEPLAY_TAG(State_Dead, "State.Dead");
     UE_DEFINE_GAMEPLAY_TAG(State_Opening, "State.Opening");
     UE_DEFINE_GAMEPLAY_TAG(State_FallDirection, "State.FallDirection");
     UE_DEFINE_GAMEPLAY_TAG(State_FallDirection_Front, "State.FallDirection.Front");
     UE_DEFINE_GAMEPLAY_TAG(State_FallDirection_Back, "State.FallDirection.Back");
+<<<<<<< Updated upstream
+=======
+    UE_DEFINE_GAMEPLAY_TAG(State_SuperArmor, "State.SuperArmor");
+    UE_DEFINE_GAMEPLAY_TAG(State_Immune, "State.Immune");
+    UE_DEFINE_GAMEPLAY_TAG(State_Immune_HitAction, "State.Immune.HitAction");
+    UE_DEFINE_GAMEPLAY_TAG(State_Immune_HitAction_Stand, "State.Immune.HitAction.Stand");
+    UE_DEFINE_GAMEPLAY_TAG(State_Immune_HitAction_KnockBack, "State.Immune.HitAction.KnockBack");
+    UE_DEFINE_GAMEPLAY_TAG(State_Immune_HitAction_DownAwayUp, "State.Immune.HitAction.DownAwayUp");
+    UE_DEFINE_GAMEPLAY_TAG(State_Immune_HitAction_DownDragStamp, "State.Immune.HitAction.DownDragStamp");
+    UE_DEFINE_GAMEPLAY_TAG(State_Immune_Tough, "State.Immune.Tough");
+    UE_DEFINE_GAMEPLAY_TAG(State_Immune_EndureAnim, "State.Immune.EndureAnim");
+>>>>>>> Stashed changes
 #pragma endregion
 
 #pragma region [InputWindow]
@@ -150,10 +184,20 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_Movement_SprintEnd, "Event.Character.Movement.SprintEnd");
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_Movement_GuardStart, "Event.Character.Movement.GuardStart");
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_Movement_GuardEnd, "Event.Character.Movement.GuardEnd");
+<<<<<<< Updated upstream
+=======
+    UE_DEFINE_GAMEPLAY_TAG(Event_Character_Movement_FallStart, "Event.Character.Movement.FallStart");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Character_Movement_Landed, "Event.Character.Movement.Landed");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Character_Movement_FellOut, "Event.Character.Movement.FellOut");
+>>>>>>> Stashed changes
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_Health, "Event.Character.Health");
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_Health_Depleted, "Event.Character.Health.Depleted");
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_Death, "Event.Character.Death");
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_Revive, "Event.Character.Revive");
+<<<<<<< Updated upstream
+=======
+    UE_DEFINE_GAMEPLAY_TAG(Event_Character_Hit, "Event.Character.Hit");
+>>>>>>> Stashed changes
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_Downed_Settled, "Event.Character.Downed.Settled");
 
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability, "Event.Ability");
@@ -238,6 +282,12 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Damage_Type_Element_Fire, "Damage.Type.Element.Fire");
     UE_DEFINE_GAMEPLAY_TAG(Damage_Type_Element_Electric, "Damage.Type.Element.Electric");
     UE_DEFINE_GAMEPLAY_TAG(Damage_Type_Element_Acid, "Damage.Type.Element.Acid");
+<<<<<<< Updated upstream
+=======
+    UE_DEFINE_GAMEPLAY_TAG(Damage_Type_Fall, "Damage.Type.Fall");
+    UE_DEFINE_GAMEPLAY_TAG(Damage_Type_Fall_Heavy, "Damage.Type.Fall.Heavy");
+    UE_DEFINE_GAMEPLAY_TAG(Damage_Type_Fall_OutOfWorld, "Damage.Type.Fall.OutOfWorld");
+>>>>>>> Stashed changes
 #pragma endregion
 
 #pragma region [UI]
@@ -257,4 +307,12 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(HitZone_Part_Leg, "HitZone.Part.Leg");
     UE_DEFINE_GAMEPLAY_TAG(HitZone_Part_WeakPoint, "HitZone.Part.WeakPoint");
 #pragma endregion
+<<<<<<< Updated upstream
+=======
+
+
+#pragma region [GameplayCue]
+    UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Character_HitAdditive, "GameplayCue.Character.HitAdditive");
+#pragma endregion
+>>>>>>> Stashed changes
 }
