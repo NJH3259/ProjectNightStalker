@@ -17,6 +17,7 @@
 #include <AbilitySystemGlobals.h>
 #include <Abilities/GameplayAbility.h>
 #include <Animation/AnimMontage.h>
+#include <Animation/AnimInstance.h>
 #include <Components/SkeletalMeshComponent.h>
 #include <Engine/World.h>
 #include <EngineUtils.h>
@@ -97,6 +98,48 @@ namespace
         Result.PointB = FMath::Lerp(From.PointB, To.PointB, Alpha);
         return Result;
     }
+
+    // 상대 팀을 맞힐 수 있는 히트인지 : 행이 없으면 맞힘 (지금까지와 같음)
+    // 처형 전용(FatalOnly)/아군(Friend)/자기 자신(Self)은 판정 안 함 -> 같은 그룹의 진짜 공격 기록을 차지하지 않게
+    bool CanHitOpponent(const FROPSkillHitRow* SkillHitRow)
+    {
+        if (nullptr == SkillHitRow)
+        {
+            return true;
+        }
+
+        switch (SkillHitRow->HostileType)
+        {
+        case EROPHitHostileType::Enemy:
+        case EROPHitHostileType::All:
+        case EROPHitHostileType::AllAndSelf:
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    // 이 몽타주의 가장 최근 재생 번호 (없으면 INDEX_NONE)
+    int32 FindLatestMontageInstanceId(const USkeletalMeshComponent* Mesh, const UAnimMontage* Montage)
+    {
+        const UAnimInstance* AnimInstance = Mesh ? Mesh->GetAnimInstance() : nullptr;
+        if (nullptr == AnimInstance || nullptr == Montage)
+        {
+            return INDEX_NONE;
+        }
+
+        // 새 재생이 뒤에 추가되므로 뒤에서부터 찾음
+        for (int32 Index = AnimInstance->MontageInstances.Num() - 1; Index >= 0; --Index)
+        {
+            const FAnimMontageInstance* Instance = AnimInstance->MontageInstances[Index];
+            if (nullptr != Instance && Instance->Montage == Montage)
+            {
+                return Instance->GetInstanceID();
+            }
+        }
+
+        return INDEX_NONE;
+    }
 }
 
 UROPAbilityTask_HitTrace::UROPAbilityTask_HitTrace(const FObjectInitializer& ObjectInitializer)
@@ -133,6 +176,9 @@ void UROPAbilityTask_HitTrace::Activate()
 void UROPAbilityTask_HitTrace::TickTask(float DeltaTime)
 {
     Super::TickTask(DeltaTime);
+
+    // 닫힘 신호가 안 온 구간 정리 (판정 전에 처리)
+    CloseStaleWindows();
 
     if (ActiveWindows.IsEmpty())
     {
@@ -188,6 +234,13 @@ void UROPAbilityTask_HitTrace::TickTask(float DeltaTime)
         FActiveWindow& Window = ActiveWindows[WindowIndex];
         const UROPAnimNotifyState_HitCheckBase* Notify = Window.Notify.Get();
         const USkeletalMeshComponent* Mesh = Window.Mesh.Get();
+
+        // 상대 팀을 맞히지 않는 히트 : 도형 계산/판정 안 함
+        if (false == Window.bHitsOpponent)
+        {
+            Window.PrevShapes.Reset();
+            continue;
+        }
 
         if (nullptr == Notify || nullptr == Mesh || false == Notify->BuildWorldShapes(Mesh, AttackShapes))
         {
@@ -524,6 +577,9 @@ void UROPAbilityTask_HitTrace::OpenWindow(const UROPAnimNotifyState_HitCheckBase
         return;
     }
 
+    // 이전 몽타주의 남은 구간을 먼저 닫음 -> 같은 그룹 번호를 쓰는 다음 공격이 이전 히트 기록에 막히지 않게
+    CloseStaleWindows();
+
     // 같은 구간이 이미 열려 있으면 닫고 새로 연다
     const bool bAlreadyOpen = ActiveWindows.ContainsByPredicate([Notify, Mesh](const FActiveWindow& Window)
         {
@@ -544,6 +600,7 @@ void UROPAbilityTask_HitTrace::OpenWindow(const UROPAnimNotifyState_HitCheckBase
     Window.Notify = Notify;
     Window.Mesh = Mesh;
     Window.WindowId = NextWindowId++;
+    Window.MontageInstanceId = FindLatestMontageInstanceId(Mesh, NotifyMontage);
 
     // 히트 데이터 행은 구간 시작 때 한 번만 찾음 (히트마다 찾지 않음, 테이블은 서브시스템이 붙잡고 있어 포인터 보관 가능)
     const UROPSkillHitSubsystem* SkillHitSubsystem = UROPSkillHitSubsystem::Get(GetAvatarActor());
@@ -552,6 +609,15 @@ void UROPAbilityTask_HitTrace::OpenWindow(const UROPAnimNotifyState_HitCheckBase
     {
         UE_LOG(LogROPAbility, Warning, TEXT("HitTrace : skill hit row not found (%s, Montage : %s)"),
             *Notify->SkillHitRowName.ToString(), *GetNameSafe(NotifyMontage));
+    }
+
+    // 상대 팀을 맞히지 않는 히트(자기 판정 등) : 구간은 열되 판정하지 않음 (스태미나용 알림은 그대로)
+    Window.bHitsOpponent = CanHitOpponent(Window.SkillHitRow);
+    if (false == Window.bHitsOpponent && CVarROPHitTraceDebug.GetValueOnGameThread() >= 1)
+    {
+        UE_LOG(LogROPAbility, Log, TEXT("HitTrace Window Skip : %s (Row : %s, HostileType : %s)"),
+            *GetNameSafe(GetAvatarActor()), *Notify->SkillHitRowName.ToString(),
+            *StaticEnum<EROPHitHostileType>()->GetNameStringByValue(static_cast<int64>(Window.SkillHitRow->HostileType)));
     }
 
     /* Hit감지 구간이 열렸음을 알림(ComboAbility에서 이를 수신받아 스태미너 Cost 실행) */
@@ -599,6 +665,78 @@ void UROPAbilityTask_HitTrace::CloseWindow(const UROPAnimNotifyState_HitCheckBas
                 return Record.HitGroup == ClosedGroup;
             });
     }
+}
+
+void UROPAbilityTask_HitTrace::CloseStaleWindows()
+{
+    // 닫으면서 배열이 바뀌므로 뒤에서부터
+    for (int32 Index = ActiveWindows.Num() - 1; Index >= 0; --Index)
+    {
+        if (false == IsWindowStale(ActiveWindows[Index]))
+        {
+            continue;
+        }
+
+        const UROPAnimNotifyState_HitCheckBase* Notify = ActiveWindows[Index].Notify.Get();
+        const USkeletalMeshComponent* Mesh = ActiveWindows[Index].Mesh.Get();
+        if (nullptr == Notify || nullptr == Mesh)
+        {
+            ActiveWindows.RemoveAtSwap(Index);
+            continue;
+        }
+
+        if (CVarROPHitTraceDebug.GetValueOnGameThread() >= 1)
+        {
+            UE_LOG(LogROPAbility, Log, TEXT("HitTrace Close Stale : %s (Row : %s, Montage : %s)"),
+                *GetNameSafe(GetAvatarActor()), *Notify->SkillHitRowName.ToString(),
+                *GetNameSafe(Notify->GetTypedOuter<UAnimMontage>()));
+        }
+
+        // 히트 기록 정리까지 같은함수로 진행
+        CloseWindow(Notify, Mesh);
+    }
+}
+
+bool UROPAbilityTask_HitTrace::IsWindowStale(const FActiveWindow& Window)
+{
+    // 노티파이나 메시가 사라짐
+    const USkeletalMeshComponent* Mesh = Window.Mesh.Get();
+    if (false == Window.Notify.IsValid() || nullptr == Mesh)
+    {
+        return true;
+    }
+
+    // 몽타주가 연 구간이 아니면 Close 신호를 기다림
+    if (INDEX_NONE == Window.MontageInstanceId)
+    {
+        return false;
+    }
+
+    // 재생이 끝남
+    UAnimInstance* AnimInstance = Mesh->GetAnimInstance();
+    const FAnimMontageInstance* Instance = AnimInstance ? AnimInstance->GetMontageInstanceForID(Window.MontageInstanceId) : nullptr;
+    if (nullptr == Instance || nullptr == Instance->Montage)
+    {
+        return true;
+    }
+
+    if (Instance->IsActive())
+    {
+        return false;
+    }
+
+    // 블렌드 아웃 중 : 같은 슬롯 그룹의 다른 몽타주에 밀려났을 때만 닫음
+    // (IsNotifyMontageInstanceActive와 같은 기준 -> 노티파이가 Close를 보내지 않는 경우와 일치)
+    const FName GroupName = Instance->Montage->GetGroupName();
+    for (const FAnimMontageInstance* Other : AnimInstance->MontageInstances)
+    {
+        if (nullptr != Other && Other != Instance && Other->IsActive() && nullptr != Other->Montage && Other->Montage->GetGroupName() == GroupName)
+        {
+            return true;
+        }
+    }
+
+    return false;
 }
 #pragma endregion
 

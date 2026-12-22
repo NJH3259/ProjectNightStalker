@@ -143,6 +143,20 @@ const FROPItemProperty_Weapon* UROPGameplayFunctionLibrary::GetEquippedWeaponPro
     return ItemData ? ItemData->GetItemProperty<FROPItemProperty_Weapon>() : nullptr;
 }
 
+const FROPItemProperty_WeaponInfo* UROPGameplayFunctionLibrary::GetEquippedWeaponInfo(const AActor* Actor)
+{
+    const UROPEquipmentActorComponent* Equipment = GetEquipmentActorComponent(Actor);
+    const UGameInstance* GameInstance = Actor ? Actor->GetGameInstance() : nullptr;
+    const UROPItemSubsystem* ItemSubsystem = GameInstance ? GameInstance->GetSubsystem<UROPItemSubsystem>() : nullptr;
+    if (nullptr == Equipment || nullptr == ItemSubsystem)
+    {
+        return nullptr;
+    }
+
+    const UROPItemData* ItemData = ItemSubsystem->GetItemData(Equipment->GetEquipmentItemId(ROPGameplayTags::Item_EquipmentSlots_Weapons));
+    return ItemData ? ItemData->GetItemProperty<FROPItemProperty_WeaponInfo>() : nullptr;
+}
+
 UROPActionGroupComponent* UROPGameplayFunctionLibrary::GetActionGroupComponent(const AActor* Actor)
 {
     if (!Actor)
@@ -175,6 +189,12 @@ UROPActionGroupComponent* UROPGameplayFunctionLibrary::GetActionGroupComponent(c
     }
 
     return nullptr;
+}
+
+int32 UROPGameplayFunctionLibrary::GetNotifyMontageInstanceId(const FAnimNotifyEventReference& EventReference)
+{
+    const UE::Anim::FAnimNotifyMontageInstanceContext* MontageContext = EventReference.GetContextData<UE::Anim::FAnimNotifyMontageInstanceContext>();
+    return MontageContext ? MontageContext->MontageInstanceID : INDEX_NONE;
 }
 
 bool UROPGameplayFunctionLibrary::IsNotifyMontageInstanceActive(const USkeletalMeshComponent* MeshComp, const FAnimNotifyEventReference& EventReference)
@@ -347,6 +367,74 @@ UROPTargetLockComponent* UROPGameplayFunctionLibrary::GetTargetLockComponent(con
         if (const AROPPlayerCharacter* PlayerCharacter = PlayerState->GetPawn<AROPPlayerCharacter>())
         {
             return PlayerCharacter->GetTargetLockComponent();
+        }
+    }
+
+    return nullptr;
+}
+
+UROPSpringArmComponent* UROPGameplayFunctionLibrary::GetSpringArmComponent(const AActor* Actor)
+{
+    if (!Actor)
+    {
+        return nullptr;
+    }
+
+    // Character/Pawn을 전달한 경우
+    if (const AROPPlayerCharacter* PlayerCharacter = Cast<AROPPlayerCharacter>(Actor))
+    {
+        return PlayerCharacter->GetSpringArmComponent();
+    }
+
+    // Controller를 전달한 경우
+    if (const AController* Controller = Cast<AController>(Actor))
+    {
+        if (const AROPPlayerCharacter* PlayerCharacter = Controller->GetPawn<AROPPlayerCharacter>())
+        {
+            return PlayerCharacter->GetSpringArmComponent();
+        }
+    }
+
+    // PlayerState를 전달한 경우
+    if (const APlayerState* PlayerState = Cast<APlayerState>(Actor))
+    {
+        if (const AROPPlayerCharacter* PlayerCharacter = PlayerState->GetPawn<AROPPlayerCharacter>())
+        {
+            return PlayerCharacter->GetSpringArmComponent();
+        }
+    }
+
+    return nullptr;
+}
+
+UROPMaterialVaryingComponent* UROPGameplayFunctionLibrary::GetMaterialVaryingComponent(const AActor* Actor)
+{
+    if (!Actor)
+    {
+        return nullptr;
+    }
+
+    // Character/Pawn을 전달한 경우
+    if (const AROPCharacterBase* Character = Cast<AROPCharacterBase>(Actor))
+    {
+        return Character->GetMaterialVaryingComponent();
+    }
+
+    // Controller를 전달한 경우
+    if (const AController* Controller = Cast<AController>(Actor))
+    {
+        if (const AROPCharacterBase* Character = Controller->GetPawn<AROPCharacterBase>())
+        {
+            return Character->GetMaterialVaryingComponent();
+        }
+    }
+
+    // PlayerState를 전달한 경우
+    if (const APlayerState* PlayerState = Cast<APlayerState>(Actor))
+    {
+        if (const AROPCharacterBase* Character = PlayerState->GetPawn<AROPCharacterBase>())
+        {
+            return Character->GetMaterialVaryingComponent();
         }
     }
 

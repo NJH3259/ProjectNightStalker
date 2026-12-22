@@ -100,6 +100,8 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(State_Reaction_Falling, "State.Reaction.Falling");
     UE_DEFINE_GAMEPLAY_TAG(State_Reaction_Landing, "State.Reaction.Landing");
     UE_DEFINE_GAMEPLAY_TAG(State_Reaction_GettingUp, "State.Reaction.GettingUp");
+    UE_DEFINE_GAMEPLAY_TAG(State_Reaction_Hit, "State.Reaction.Hit");
+    UE_DEFINE_GAMEPLAY_TAG(State_Reaction_Down, "State.Reaction.Down");
     UE_DEFINE_GAMEPLAY_TAG(State_Invulnerable, "State.Invulnerable");
     UE_DEFINE_GAMEPLAY_TAG(State_Invulnerable_Dodge, "State.Invulnerable.Dodge");
     UE_DEFINE_GAMEPLAY_TAG(State_Dodge_Back, "State.Dodge.Back");
@@ -135,8 +137,10 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(InputWindow_Apply_Link, "InputWindow.Apply.Link");
     UE_DEFINE_GAMEPLAY_TAG(InputWindow_Apply_Dodge, "InputWindow.Apply.Dodge");
     UE_DEFINE_GAMEPLAY_TAG(InputWindow_Apply_DoubleDodge, "InputWindow.Apply.DoubleDodge");
+    UE_DEFINE_GAMEPLAY_TAG(InputWindow_Apply_Guard, "InputWindow.Apply.Guard");
     UE_DEFINE_GAMEPLAY_TAG(InputWindow_Apply_FableArt, "InputWindow.Apply.FableArt");
     UE_DEFINE_GAMEPLAY_TAG(InputWindow_Apply_FableHandle, "InputWindow.Apply.FableHandle");
+    UE_DEFINE_GAMEPLAY_TAG(InputWindow_Apply_MontageEnd, "InputWindow.Apply.MontageEnd");
     UE_DEFINE_GAMEPLAY_TAG(InputWindow_Allow, "InputWindow.Allow");
     UE_DEFINE_GAMEPLAY_TAG(InputWindow_Allow_Move, "InputWindow.Allow.Move");
 #pragma endregion
@@ -243,6 +247,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Item_Categories_Consumable_Basic_Grinder, "Item.Categories.Consumable.Basic.Grinder");
     UE_DEFINE_GAMEPLAY_TAG(Item_Categories_Consumable_Throwable, "Item.Categories.Consumable.Throwable");
     UE_DEFINE_GAMEPLAY_TAG(Item_Categories_Consumable_General, "Item.Categories.Consumable.General");
+    UE_DEFINE_GAMEPLAY_TAG(Item_Categories_Consumable_General_FableCatalyst, "Item.Categories.Consumable.General.FableCatalyst");
     UE_DEFINE_GAMEPLAY_TAG(Item_Categories_Consumable_Ergo, "Item.Categories.Consumable.Ergo");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots, "Item.EquipmentSlots");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_Weapons, "Item.EquipmentSlots.Weapons");
@@ -303,4 +308,4 @@ namespace ROPGameplayTags
 #pragma region [GameplayCue]
     UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Character_HitAdditive, "GameplayCue.Character.HitAdditive");
 #pragma endregion
-}
+}

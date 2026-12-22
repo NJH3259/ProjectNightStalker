@@ -129,6 +129,10 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_Landing);
     /* 일어나는 중 : 소생되어 일어나는 몽타주 동안 (UROPGA_Revived) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_GettingUp);
+    /* 피격 반응 동작 중 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_Hit);
+    /* 다운으로 넘어짐 / 누워 있는 중 (UROPGA_HitReact 다운 단계, 루즈 태그). 이때 다운이 아닌 히트는 움찔만 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_Down);
     /* 무적 (서버가 GE로 부여, 모든 클라이언트에 복제). 피격 판정이 맞는 순간에 본다.
        종류별 하위 태그 : Dodge = 회피 몽타주의 무적 구간 (타격 데이터의 bIgnoreDodge가 무시할 수 있는 무적).
        임시 이름 : 판정 담당과 합의되면 바꾼다 */
@@ -183,10 +187,14 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_Dodge);
     /* 연속 회피(구르기) 입력 적용 구간 (원작 ApplyInput_DoubleDash). 대시 초반의 짧은 구간. 이때 회피를 누르면 구르기로 이어진다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_DoubleDodge);
+    /* 가드 입력 적용 구간 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_Guard);
     /* 페이블아츠 입력 적용 구간 (원작 ApplyInput_Frenzy). 일반 공격·대시 중이면 끊고 페이블아츠로, 페이블아츠 중이면 다음 타로 넘어간다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_FableArt);
     /* 손잡이 페이블아츠 입력 적용 구간 (원작 AllowInput_FableHandle). 이 구간이 열려 있으면 실행 중인 동작을 끊고 손잡이 페이블아츠를 쓸 수 있다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_FableHandle);
+    /* 몽타주가 끝까지 재생된 순간 (몽타주에 노티파이로 놓지 않는다). 콤보 표에서 입력 없이 이 구간을 단 연결 = 끝나면 이어 재생할 동작 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_MontageEnd);
     /* 이동 허용 구간 (원작 AllowInput_Move). 이 구간이 열려 있을 때 이동 입력이 있으면 실행 중인 동작을 끝내고 평소 이동으로 돌아간다.
        (넘어갈 다음 동작이 없다는 점이 Apply 구간과 다르다. UROPCharacterMovementComponent의 Move Cancel 참고) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Allow);
@@ -328,6 +336,7 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Categories_Consumable_Basic_Grinder);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Categories_Consumable_Throwable);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Categories_Consumable_General);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Categories_Consumable_General_FableCatalyst);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Categories_Consumable_Ergo);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_EquipmentSlots_Weapons);

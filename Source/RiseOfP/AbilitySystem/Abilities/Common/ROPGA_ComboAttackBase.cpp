@@ -51,6 +51,8 @@ UROPGA_ComboAttackBase::UROPGA_ComboAttackBase()
        State.Reaction 아래에 새 태그를 만들면 여기에도 추가할 것 */
     ActivationBlockedTags.AddTag(ROPGameplayTags::State_Reaction_Landing);
     ActivationBlockedTags.AddTag(ROPGameplayTags::State_Reaction_GettingUp);
+    // 피격 리액션 중 공격 불가 (원작 피격 몽타주에 공격 입력 구간 없음, 몬스터 콤보 포함)
+    ActivationBlockedTags.AddTag(ROPGameplayTags::State_Reaction_Hit);
 
     /* 회피 중이라도 그 회피 몽타주의 공격 구간이 열려 있으면 발동한다 (회피 -> 공격 캔슬).
        발동하면서 회피 어빌리티를 취소한다. 어느 입력이 어느 구간에서 되는지는 ShouldAbilityRespondToEvent가 확인한다 */
@@ -420,18 +422,17 @@ void UROPGA_ComboAttackBase::HandleHitTrace(const FROPHitResult& HitResult, cons
 
 void UROPGA_ComboAttackBase::ApplyHitDamage(const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow)
 {
+    // 빈 스펙 = HP 데미지 없음 (데미지 0 등) -> 맞음 처리(강인도/피격 리액션)는 그대로 한다
+    // 원작에 데미지 0인 밀쳐내기/잡기 시작/놓기/당기기 히트가 있음
     const FGameplayEffectSpecHandle SpecHandle = MakeHitDamageSpec(HitResult, SkillHitRow);
 
-    // 데미지가 없으면(GE 미지정 등) 리액션도 없음
-    if (false == SpecHandle.IsValid())
+    if (SpecHandle.IsValid())
     {
-        return;
+        ApplyHitDamageSpec(SpecHandle, HitResult.Target.Get());
+
+        // 자식 처리 (플레이어 : 페이블 충전). 데미지가 실제로 들어간 타격만
+        OnHitDamageApplied(HitResult, SkillHitRow);
     }
-
-    ApplyHitDamageSpec(SpecHandle, HitResult.Target.Get());
-
-    // 자식 처리 (플레이어 : 페이블 충전). 데미지가 실제로 들어간 타격만
-    OnHitDamageApplied(HitResult, SkillHitRow);
 
     // 피격 리액션 (데미지 적용 뒤 > 쓰러지는 히트는 기절/사망이 먼저 막음)
     UROPGA_HitReact::SendHitReactEvent(HitResult, SkillHitRow);
@@ -475,6 +476,7 @@ FGameplayEffectSpecHandle UROPGA_ComboAttackBase::MakeHitDamageSpec(const FROPHi
     }
 
     // 예외 처리
+    // 데미지 0 : 스펙을 만들지 않음 (HP 데미지 없음, 맞음 처리는 부르는 쪽에서 계속)
     if (Damage <= 0.f)
     {
         return FGameplayEffectSpecHandle();
@@ -672,6 +674,9 @@ bool UROPGA_ComboAttackBase::PlayComboMontage(const FName& ActionName, const FNa
     }
 
     ComboMontageTask->OnCompleted.AddDynamic(this, &ThisClass::OnComboMontageFinished);
+    /* 몽타주 끝 연결은 블렌드 아웃이 시작될 때 넘어간다 (끊긴 게 아니라 끝까지 재생됐을 때만 온다).
+       완료(OnCompleted)까지 기다리면 몽타주가 슬롯에서 빠진 뒤라 한두 프레임 평소 자세가 보였다 */
+    ComboMontageTask->OnBlendOut.AddDynamic(this, &ThisClass::OnComboMontageBlendOut);
     ComboMontageTask->OnInterrupted.AddDynamic(this, &ThisClass::OnComboMontageCancelled);
     ComboMontageTask->OnCancelled.AddDynamic(this, &ThisClass::OnComboMontageCancelled);
     ComboMontageTask->ReadyForActivation();
@@ -715,7 +720,57 @@ void UROPGA_ComboAttackBase::HandleComboRejected()
 void UROPGA_ComboAttackBase::OnComboMontageFinished()
 {
     ROP_COMBO_NET_LOG(GetAvatarActorFromActorInfo(), TEXT("MontageFinished (completed)"));
+
+    /* 콤보 표에 몽타주 끝 연결(InputWindow.Apply.MontageEnd)이 있으면 끝내지 않고 그 동작으로 넘어간다 */
+    if (TryPlayFollowUp())
+    {
+        return;
+    }
+
     EndAbilityNormally();
+}
+
+void UROPGA_ComboAttackBase::OnComboMontageBlendOut()
+{
+    /* 몽타주 끝 연결이 있으면 지금(몽타주가 아직 슬롯에 있는 프레임) 다음 몽타주를 시작한다.
+       없으면 아무것도 하지 않고 완료(OnComboMontageFinished)에서 끝낸다 */
+    TryPlayFollowUp();
+}
+
+bool UROPGA_ComboAttackBase::TryPlayFollowUp()
+{
+    if (!AdvanceComboTask)
+    {
+        return false;
+    }
+
+    /* 현재 동작의 연결 중 몽타주 끝 구간인 첫 연결 (켜져 있고 넘어갈 수 있는 것) */
+    const TArray<FROPComboLink>* Links = AdvanceComboTask->GetCurrentLinks();
+    const FROPComboLink* FollowUpLink = nullptr;
+    if (Links)
+    {
+        for (const FROPComboLink& Link : *Links)
+        {
+            if (Link.bEnabled && Link.ApplyWindowTag == ROPGameplayTags::InputWindow_Apply_MontageEnd && CanAdvanceToLink(Link))
+            {
+                FollowUpLink = &Link;
+                break;
+            }
+        }
+    }
+    if (!FollowUpLink)
+    {
+        return false;
+    }
+
+    /* 조작 중인 클라이언트와 서버가 각자 자기 몽타주 끝에서 같은 동작으로 넘어간다 (따로 통신하지 않는다).
+       조건으로 가르는 연결(명중 여부 등)이 생기면 서버만 아는 결과를 클라이언트에 알리는 처리가 필요하다 */
+    const FName NextAction = FollowUpLink->NextAction;
+    AdvanceComboTask->FollowUpTo(NextAction, FollowUpLink->StartSection);
+    HandleComboAdvanced(NextAction);
+
+    ROP_COMBO_NET_LOG(GetAvatarActorFromActorInfo(), TEXT("FollowUp -> %s"), *NextAction.ToString());
+    return IsActive();
 }
 
 void UROPGA_ComboAttackBase::OnComboMontageCancelled()
