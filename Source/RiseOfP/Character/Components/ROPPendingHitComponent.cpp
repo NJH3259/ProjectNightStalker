@@ -1,14 +1,16 @@
-ï»?// Fill out your copyright notice in the Description page of Project Settings.
+ï»¿// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "Character/Components/ROPPendingHitComponent.h"
 #include <AbilitySystem/Abilities/Common/ROPGA_ComboAttackBase.h>
+#include <AbilitySystem/Attributes/ROPAttributeSetPlayer.h>
 #include <Character/Components/ROPCharacterMovementComponent.h>
 #include <Character/Components/ROPDefenseWindowComponent.h>
 #include <FunctionLibrary/ROPGameplayFunctionLibrary.h>
 #include <Data/SkillHit/ROPSkillHitRow.h>
 #include <GlobalDefines/ROPLogDefines.h>
 #include <GlobalDefines/ROPGameplayTags.h>
+#include <Item/Data/Property/ROPItemProperty.h>
 
 #include <Engine/World.h>
 #include <Engine/NetConnection.h>
@@ -18,19 +20,18 @@
 #include <AbilitySystemComponent.h>
 #include <AbilitySystemGlobals.h>
 #include <GameplayEffect.h>
-#include <AbilitySystem/Attributes/ROPAttributeSetPlayer.h>
-#include <Item/Data/Property/ROPItemProperty.h>
+#include <TimerManager.h>
 
 namespace
 {
-    // ?””ë²„ê·¸ ë¡œê·¸ (ROP.Debug.HitTrace 1 ?´?ƒ)
+    // ë””ë²„ê·¸ ë¡œê·¸ (ROP.Debug.HitTrace 1 ì´ìƒ)
     bool IsPendingHitDebugEnabled()
     {
         static const IConsoleVariable* HitTraceDebugCVar = IConsoleManager::Get().FindConsoleVariable(TEXT("ROP.Debug.HitTrace"));
         return HitTraceDebugCVar && HitTraceDebugCVar->GetInt() >= 1;
     }
 
-    // ë¡œê·¸?š© ê²°ê³¼ ?´ë¦?
+    // ë¡œê·¸ìš© ê²°ê³¼ ì´ë¦„
     const TCHAR* GetPendingHitResultName(EROPPendingHitResult Result)
     {
         switch (Result)
@@ -48,7 +49,7 @@ namespace
 // Sets default values for this component's properties
 UROPPendingHitComponent::UROPPendingHitComponent()
 {
-    // ë³´ë¥˜ ì¤‘ì¸ Hitê°€ ?ˆ?„ ?•Œë§? ?‹±
+    // ë³´ë¥˜ ì¤‘ì¸ Hitê°€ ìˆì„ ë•Œë§Œ í‹±
     PrimaryComponentTick.bCanEverTick = true;
     PrimaryComponentTick.bStartWithTickEnabled = false;
 
@@ -81,7 +82,7 @@ void UROPPendingHitComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
         TimeStampResetHandle.Reset();
     }
 
-    // ?‚¬?¼ì§€?Š” ìºë¦­?„°?˜ ë³´ë¥˜ Hit?Š” ë²„ë¦¼
+    // ì‚¬ë¼ì§€ëŠ” ìºë¦­í„°ì˜ ë³´ë¥˜ HitëŠ” ë²„ë¦¼
     PendingHits.Reset();
 
     Super::EndPlay(EndPlayReason);
@@ -99,7 +100,7 @@ void UROPPendingHitComponent::TickComponent(float DeltaTime, ELevelTick TickType
 void UROPPendingHitComponent::AddPendingHit(const FGameplayEffectSpecHandle& SpecHandle, const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow)
 {
     const UWorld* World = GetWorld();
-    // ë¹? ?Š¤?™(?°ë¯¸ì?€ 0)?„ ë³´ë¥˜ -> ?šŒ?”¼/ê°€?“œ ?Œ? •ê³? ?”¼ê²? ë¦¬ì•¡?…˜??€ ê°™ì´, HP ?°ë¯¸ì?€ë§? ?—†?Œ (?™•? • ?•Œ ApplyHitDamageSpec?´ ë¬´ì‹œ)
+    // ë¹ˆ ìŠ¤í™(ë°ë¯¸ì§€ 0)ë„ ë³´ë¥˜ -> íšŒí”¼/ê°€ë“œ íŒì •ê³¼ í”¼ê²© ë¦¬ì•¡ì…˜ì€ ê°™ì´, HP ë°ë¯¸ì§€ë§Œ ì—†ìŒ (í™•ì • ë•Œ ApplyHitDamageSpecì´ ë¬´ì‹œ)
     if (nullptr == World || nullptr == GetOwner() || false == GetOwner()->HasAuthority())
     {
         return;
@@ -120,13 +121,39 @@ void UROPPendingHitComponent::AddPendingHit(const FGameplayEffectSpecHandle& Spe
     {
         UE_LOG(LogROPAbility, Log, TEXT("PendingHit Add : %s -> %s (Bone : %s, M0 : %.3f, M1 : %.3f, RTT : %.0f ms (Raw : %.0f ms), Pending : %d)"),
             *GetNameSafe(HitResult.Attacker.Get()), *GetNameSafe(GetOwner()), *HitResult.HitBone.ToString(),
-            PendingHit.HitTime, PendingHit.QueryTime, RoundTripTime * 1000.f, RawRoundTripTime * 1000.f, PendingHits.Num());
+            PendingHit.HitTime, PendingHit.QueryTime, RoundTripTime * 1000.0f, RawRoundTripTime * 1000.0f, PendingHits.Num());
     }
 
     SetComponentTickEnabled(true);
 
-    // ì§€?—°?´ ?—†?œ¼ë©? ë°”ë¡œ ?™•? • (ë¦¬ìŠ¨ ?˜¸?Š¤?Š¸ ?“±..)
+    // ì§€ì—°ì´ ì—†ìœ¼ë©´ ë°”ë¡œ í™•ì • (ë¦¬ìŠ¨ í˜¸ìŠ¤íŠ¸ ë“±..)
     ProcessPendingHits();
+}
+
+void UROPPendingHitComponent::HoldGuardAfterReact()
+{
+    EndGuardHold();
+
+    UWorld* World = GetWorld();
+    UROPDefenseWindowComponent* DefenseWindow = UROPGameplayFunctionLibrary::GetDefenseWindowComponent(GetOwner());
+    const float RoundTripTime = GetOwnerRoundTripTime();
+    if (nullptr == World || nullptr == DefenseWindow || RoundTripTime <= 0.0f)
+    {
+        return;
+    }
+
+    // ì™•ë³µ ì§€ì—° + ì´ë™ íŒ¨í‚· ê°„ê²©
+    constexpr float MoveInterval = 0.05f;
+    const float HoldTime = FMath::Min(RoundTripTime + MoveInterval, MaxGuardHoldTime);
+    if (HoldTime <= 0.0f)
+    {
+        return;
+    }
+
+    DefenseWindow->OpenDefenseWindow(ROPGameplayTags::DefenseWindow_Guard);
+    bGuardHoldOpened = true;
+
+    World->GetTimerManager().SetTimer(GuardHoldTimerHandle, this, &ThisClass::EndGuardHold, HoldTime, false);
 }
 
 void UROPPendingHitComponent::ProcessPendingHits()
@@ -140,7 +167,7 @@ void UROPPendingHitComponent::ProcessPendingHits()
     const double ServerNow = World->GetTimeSeconds();
     const float TimeNow = GetDefenseTimeNow();
 
-    // ë§ì?€ ?ˆœ?„œ??€ë¡? ì²˜ë¦¬ -> ?• Hitê°€ ?•„ì§? ì²˜ë¦¬ê°€ ?•ˆ??œ¼ë©? ?’¤?˜ Hit?„ ê¸°ë‹¤ë¦?
+    // ë§ì€ ìˆœì„œëŒ€ë¡œ ì²˜ë¦¬ -> ì• Hitê°€ ì•„ì§ ì²˜ë¦¬ê°€ ì•ˆëìœ¼ë©´ ë’¤ì˜ Hitë„ ê¸°ë‹¤ë¦¼
     int32 NumReady = 0;
     TArray<bool, TInlineAllocator<4>> TimedOutFlags;
     for (; NumReady < PendingHits.Num(); ++NumReady)
@@ -157,7 +184,7 @@ void UROPPendingHitComponent::ProcessPendingHits()
 
     if (NumReady > 0)
     {
-        // ?™•? •ì¤? ?°ë¯¸ì?€ ì²˜ë¦¬ê°€ ëª©ë¡?„ ê±´ë“œ? ¤?„ ?•ˆ? „?•˜ê²? ë¨¼ì?€ êº¼ë‚´ê¸?
+        // í™•ì •ì¤‘ ë°ë¯¸ì§€ ì²˜ë¦¬ê°€ ëª©ë¡ì„ ê±´ë“œë ¤ë„ ì•ˆì „í•˜ê²Œ ë¨¼ì € êº¼ë‚´ê¸°
         TArray<FPendingHit> ReadyHits(PendingHits.GetData(), NumReady);
         PendingHits.RemoveAt(0, NumReady);
 
@@ -175,7 +202,7 @@ void UROPPendingHitComponent::ProcessPendingHits()
 
 EROPPendingHitResult UROPPendingHitComponent::ResolvePendingHit(const FPendingHit& PendingHit) const
 {
-    // ?• Hitë¡? ?´ë¯? ?‚¬ë§? | ê¸°ì ˆ -> ?’¤?˜ Hit?Š” ë²„ë¦¼
+    // ì• Hitë¡œ ì´ë¯¸ ì‚¬ë§ | ê¸°ì ˆ -> ë’¤ì˜ HitëŠ” ë²„ë¦¼
     if (UROPGameplayFunctionLibrary::IsDownedOrDead(GetOwner()))
     {
         return EROPPendingHitResult::Discarded;
@@ -187,25 +214,25 @@ EROPPendingHitResult UROPPendingHitComponent::ResolvePendingHit(const FPendingHi
         return EROPPendingHitResult::Hit;
     }
 
-    // ?ˆ?Š¸ ?°?´?„°ê°€ ?—†?œ¼ë©? ë¬´ì‹œ ?”Œ?˜ê·? ?—†?Œ?œ¼ë¡? ë´?
+    // íˆíŠ¸ ë°ì´í„°ê°€ ì—†ìœ¼ë©´ ë¬´ì‹œ í”Œë˜ê·¸ ì—†ìŒìœ¼ë¡œ ë´„
     const FROPSkillHitRow* SkillHitRow = PendingHit.SkillHitRow;
     const float QueryTime = PendingHit.QueryTime;
 
-    // ?šŒ?”¼
+    // íšŒí”¼
     const bool bIgnoreDodge = (nullptr != SkillHitRow) && SkillHitRow->bIgnoreDodge;
     if (false == bIgnoreDodge && DefenseWindow->WasDefenseActiveAt(ROPGameplayTags::DefenseWindow_Dodge, QueryTime))
     {
         return EROPPendingHitResult::Dodged;
     }
 
-    // ?¼?™?Š¸ ê°€?“œ (?›?‘?—?„œ ?¼?™?Š¸ ê°€?“œ = ?Œ¨ë¦? -> ?‘ ë¬´ì‹œ ?”Œ?˜ê·? ì¤? ?•˜?‚˜?¼?„ ì¼œì ¸ ?ˆ?œ¼ë©? ê±´ë„ˆ??€)
+    // í¼í™íŠ¸ ê°€ë“œ (ì›ì‘ì—ì„œ í¼í™íŠ¸ ê°€ë“œ = íŒ¨ë¦¬ -> ë‘ ë¬´ì‹œ í”Œë˜ê·¸ ì¤‘ í•˜ë‚˜ë¼ë„ ì¼œì ¸ ìˆìœ¼ë©´ ê±´ë„ˆëœ€)
     const bool bIgnorePerfectGuard = (nullptr != SkillHitRow) && (SkillHitRow->bIgnorePerfectGuard || SkillHitRow->bIgnoreParry);
     if (false == bIgnorePerfectGuard && DefenseWindow->WasDefenseActiveAt(ROPGameplayTags::DefenseWindow_Parry, QueryTime))
     {
         return EROPPendingHitResult::PerfectGuarded;
     }
 
-    // ?¼ë°? ê°€?“œ
+    // ì¼ë°˜ ê°€ë“œ
     const bool bIgnoreGuard = (nullptr != SkillHitRow) && SkillHitRow->bIgnoreGuard;
     if (false == bIgnoreGuard && DefenseWindow->WasDefenseActiveAt(ROPGameplayTags::DefenseWindow_Guard, QueryTime) && IsAttackerInGuardAngle(PendingHit))
     {
@@ -215,7 +242,7 @@ EROPPendingHitResult UROPPendingHitComponent::ResolvePendingHit(const FPendingHi
     return EROPPendingHitResult::Hit;
 }
 
-void UROPPendingHitComponent::ConfirmPendingHit(const FPendingHit& PendingHit, bool bTimedOut, double ServerNow) const
+void UROPPendingHitComponent::ConfirmPendingHit(const FPendingHit& PendingHit, bool bTimedOut, double ServerNow)
 {
     const EROPPendingHitResult Result = ResolvePendingHit(PendingHit);
 
@@ -227,29 +254,55 @@ void UROPPendingHitComponent::ConfirmPendingHit(const FPendingHit& PendingHit, b
             GetPendingHitResultName(Result));
     }
 
-    // ê·¸ë?€ë¡? ë§ìŒ : ?°ë¯¸ì?€ ? „ë¶€ / ê°€?“œ : ?Š¤?ƒœë¯¸ë‚˜ ?°ë¯¸ì?€ + ì¤„ì–´?“  ?°ë¯¸ì?€
+    // ê·¸ëŒ€ë¡œ ë§ìŒ : ë°ë¯¸ì§€ ì „ë¶€ / ê°€ë“œ : ìŠ¤íƒœë¯¸ë‚˜ ë°ë¯¸ì§€ + ì¤„ì–´ë“  ë°ë¯¸ì§€
     if (EROPPendingHitResult::Hit == Result)
     {
+        EndGuardHold();
         UROPGA_ComboAttackBase::ApplyHitDamageSpec(PendingHit.SpecHandle, GetOwner());
     }
     else if (EROPPendingHitResult::Guarded == Result)
     {
-        ApplyGuardedHit(PendingHit);
+        const bool bGuardBroken = ApplyGuardedHit(PendingHit);
+        if (bGuardBroken)
+        {
+            EndGuardHold();
+        }
+        UROPGA_HitReact::SendGuardReactEvent(PendingHit.HitResult, PendingHit.SkillHitRow, bGuardBroken);
     }
 
-    // ?”¼ê²? ë¦¬ì•¡?…˜ : ê·¸ë?€ë¡? ë§ì•˜?„ ?•Œë§?
+    // í”¼ê²© ë¦¬ì•¡ì…˜ : ê·¸ëŒ€ë¡œ ë§ì•˜ì„ ë•Œë§Œ
     if (EROPPendingHitResult::Hit == Result)
     {
         UROPGA_HitReact::SendHitReactEvent(PendingHit.HitResult, PendingHit.SkillHitRow);
     }
 
-    // ?¼?™?Š¸ ê°€?“œ : ?˜?´ë¸? ì¶©ì „
+    // í¼í™íŠ¸ ê°€ë“œ : í˜ì´ë¸” ì¶©ì „
     if (EROPPendingHitResult::PerfectGuarded == Result)
     {
         ApplyFableGainOnPerfectGuard(PendingHit);
     }
 
     OnPendingHitResolved.Broadcast(PendingHit.HitResult, PendingHit.SkillHitRow, Result);
+}
+
+void UROPPendingHitComponent::EndGuardHold()
+{
+    if (false == bGuardHoldOpened)
+    {
+        return;
+    }
+
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(GuardHoldTimerHandle);
+    }
+
+    if (UROPDefenseWindowComponent* DefenseWindow = UROPGameplayFunctionLibrary::GetDefenseWindowComponent(GetOwner()))
+    {
+        DefenseWindow->CloseDefenseWindow(ROPGameplayTags::DefenseWindow_Guard);
+    }
+
+    bGuardHoldOpened = false;
 }
 
 void UROPPendingHitComponent::ApplyFableGainOnPerfectGuard(const FPendingHit& PendingHit) const
@@ -268,7 +321,7 @@ void UROPPendingHitComponent::ApplyFableGainOnPerfectGuard(const FPendingHit& Pe
     const FROPItemProperty_Weapon* Weapon = UROPGameplayFunctionLibrary::GetEquippedWeaponProperty(GetOwner());
     const float Gain = Weapon ? Weapon->FableGainOnPerfectGuard : 0.f;
 
-    // ë¡œê·¸ (ROP.Debug.Fable 1 ?´?ƒ)
+    // ë¡œê·¸ (ROP.Debug.Fable 1 ì´ìƒ)
     static const IConsoleVariable* FableDebugCVar = IConsoleManager::Get().FindConsoleVariable(TEXT("ROP.Debug.Fable"));
     if (FableDebugCVar && FableDebugCVar->GetInt() >= 1)
     {
@@ -276,7 +329,7 @@ void UROPPendingHitComponent::ApplyFableGainOnPerfectGuard(const FPendingHit& Pe
             *GetNameSafe(GetOwner()), *GetNameSafe(PendingHit.HitResult.Attacker.Get()), *PendingHit.HitResult.SkillHitRowName.ToString(), Gain);
     }
 
-    if (Gain <= 0.f)
+    if (Gain <= 0.0f)
     {
         return;
     }
@@ -300,10 +353,16 @@ bool UROPPendingHitComponent::IsAttackerInGuardAngle(const FPendingHit& PendingH
         return false;
     }
 
-    // ?™•? • ?‹œ? ?˜ ë°©í–¥ = ?”¼ê²©ì ?™”ë©´ì—?„œ ê³µê²©?´ ?‹¿??€ ?•Œ?˜ ë°©í–¥
+    // ëª¨ë“  ë°©í–¥ì—ì„œ ë§‰ì„ ìˆ˜ ìˆëŠ” ê³µê²©
+    if (nullptr != PendingHit.SkillHitRow && PendingHit.SkillHitRow->bAllow360Guard)
+    {
+        return true;
+    }
+
+    // í™•ì • ì‹œì ì˜ ë°©í–¥ = í”¼ê²©ì í™”ë©´ì—ì„œ ê³µê²©ì´ ë‹¿ì€ ë•Œì˜ ë°©í–¥
     const FVector ToAttack = Attacker ? (Attacker->GetActorLocation() - Owner->GetActorLocation()).GetSafeNormal2D() : PendingHit.HitResult.DirectionToAttack.GetSafeNormal2D();
 
-    // ?œ„ì¹˜ê?€ ê²¹ì³ ë°©í–¥?„ ?•Œ ?ˆ˜ ?—†?œ¼ë©? ? •ë©´ìœ¼ë¡? ë´?
+    // ìœ„ì¹˜ê°€ ê²¹ì³ ë°©í–¥ì„ ì•Œ ìˆ˜ ì—†ìœ¼ë©´ ì •ë©´ìœ¼ë¡œ ë´„
     if (ToAttack.IsNearlyZero())
     {
         return true;
@@ -313,26 +372,32 @@ bool UROPPendingHitComponent::IsAttackerInGuardAngle(const FPendingHit& PendingH
     return Dot >= FMath::Cos(FMath::DegreesToRadians(GuardHalfAngle));
 }
 
-void UROPPendingHitComponent::ApplyGuardedHit(const FPendingHit& PendingHit) const
+bool UROPPendingHitComponent::ApplyGuardedHit(const FPendingHit& PendingHit) const
 {
     const FROPItemProperty_WeaponInfo* WeaponInfo = UROPGameplayFunctionLibrary::GetEquippedWeaponInfo(GetOwner());
-    const float DamageReduction = WeaponInfo ? WeaponInfo->PhysicalReduction / 100.f : 0.f;
-    const float StaminaReduction = WeaponInfo ? WeaponInfo->GuardStaminaReduction / 100.f : 0.f;
+    const float DamageReduction = WeaponInfo ? WeaponInfo->PhysicalReduction / 100.0f : 0.0f;
+    const float StaminaReduction = WeaponInfo ? WeaponInfo->GuardStaminaReduction / 100.0f : 0.0f;
 
     const float StaminaDamage = ApplyGuardStaminaDamage(PendingHit, StaminaReduction);
 
-    // ?„?‹œ ê³„ì‚°?‹ : ?°ë¯¸ì?€ x (1 - ë¬´ê¸° ê°ì†Œ?œ¨) x ê´€?†µ ë°°ìœ¨, ?›?˜ ?°ë¯¸ì?€ë¥? ?„˜ì§€ ?•Š?Œ
-    const float PenetrationRatio = PendingHit.SkillHitRow ? PendingHit.SkillHitRow->GuardPenetrationRatio : 1.f;
-    const float DamageScale = FMath::Clamp((1.f - DamageReduction) * PenetrationRatio, 0.f, 1.f);
+    // ê°€ë“œ ë¸Œë ˆì´í¬ : ê°€ë“œë¥¼ ê¹¨ëŠ” ê³µê²© | ì´ë²ˆ ê°€ë“œë¡œ ìŠ¤íƒœë¯¸ë‚˜ê°€ 0 (ì¡°ê±´ì€ ì¶”ì •)
+    const UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetOwner());
+    const float Stamina = ASC ? ASC->GetNumericAttribute(UROPAttributeSetPlayer::GetStaminaAttribute()) : 0.0f;
+    const bool bGuardBreakAttack = (nullptr != PendingHit.SkillHitRow) && PendingHit.SkillHitRow->bGuardBreakAttack;
+    const bool bGuardBroken = bGuardBreakAttack || (StaminaDamage > 0.0f && Stamina <= 0.0f);
 
-    float Damage = 0.f;
+    // ì„ì‹œ ê³„ì‚°ì‹ : ë°ë¯¸ì§€ x (1 - ë¬´ê¸° ê°ì†Œìœ¨) x ê´€í†µ ë°°ìœ¨, ì›ë˜ ë°ë¯¸ì§€ë¥¼ ë„˜ì§€ ì•ŠìŒ
+    const float PenetrationRatio = PendingHit.SkillHitRow ? PendingHit.SkillHitRow->GuardPenetrationRatio : 1.0f;
+    const float DamageScale = FMath::Clamp((1.0f - DamageReduction) * PenetrationRatio, 0.0f, 1.0f);
+
+    float Damage = 0.0f;
     if (PendingHit.SpecHandle.IsValid())
     {
-        // ?›ë³? ?Š¤?™??€ ê·¸ë?€ë¡? ?‘ê³? ë³µì‚¬ë³¸ì˜ ?°ë¯¸ì?€ë§? ë°”ê¿ˆ
+        // ì›ë³¸ ìŠ¤í™ì€ ê·¸ëŒ€ë¡œ ë‘ê³  ë³µì‚¬ë³¸ì˜ ë°ë¯¸ì§€ë§Œ ë°”ê¿ˆ
         FGameplayEffectSpecHandle GuardSpec(new FGameplayEffectSpec(*PendingHit.SpecHandle.Data.Get()));
-        Damage = GuardSpec.Data->GetSetByCallerMagnitude(ROPGameplayTags::Data_Damage, false, 0.f) * DamageScale;
+        Damage = GuardSpec.Data->GetSetByCallerMagnitude(ROPGameplayTags::Data_Damage, false, 0.0f) * DamageScale;
 
-        if (Damage > 0.f)
+        if (Damage > 0.0f)
         {
             GuardSpec.Data->SetSetByCallerMagnitude(ROPGameplayTags::Data_Damage, Damage);
             UROPGA_ComboAttackBase::ApplyHitDamageSpec(GuardSpec, GetOwner());
@@ -341,12 +406,13 @@ void UROPPendingHitComponent::ApplyGuardedHit(const FPendingHit& PendingHit) con
 
     if (IsPendingHitDebugEnabled())
     {
-        const UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetOwner());
-        const float Stamina = ASC ? ASC->GetNumericAttribute(UROPAttributeSetPlayer::GetStaminaAttribute()) : 0.f;
-        UE_LOG(LogROPAbility, Log, TEXT("Guarded : %s <- %s (Row : %s, Scale : %.3f, Damage : %.1f, StaminaDamage : %.1f, Stamina : %.1f)"),
+        UE_LOG(LogROPAbility, Log, TEXT("Guarded : %s <- %s (Row : %s, Scale : %.3f, Damage : %.1f, StaminaDamage : %.1f, Stamina : %.1f%s)"),
             *GetNameSafe(GetOwner()), *GetNameSafe(PendingHit.HitResult.Attacker.Get()),
-            *PendingHit.HitResult.SkillHitRowName.ToString(), DamageScale, Damage, StaminaDamage, Stamina);
+            *PendingHit.HitResult.SkillHitRowName.ToString(), DamageScale, Damage, StaminaDamage, Stamina,
+            bGuardBroken ? TEXT(", Break") : TEXT(""));
     }
+
+    return bGuardBroken;
 }
 
 float UROPPendingHitComponent::ApplyGuardStaminaDamage(const FPendingHit& PendingHit, float StaminaReduction) const
@@ -354,23 +420,23 @@ float UROPPendingHitComponent::ApplyGuardStaminaDamage(const FPendingHit& Pendin
     UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetOwner());
     if (!GuardStaminaCostEffectClass || nullptr == ASC || nullptr == ASC->GetSet<UROPAttributeSetPlayer>())
     {
-        return 0.f;
+        return 0.0f;
     }
 
-    const float Ratio = PendingHit.SkillHitRow ? PendingHit.SkillHitRow->GuardStaminaDamageRatio : 1.f;
-    const float StaminaDamage = GuardStaminaDamageBase * Ratio * FMath::Clamp(1.f - StaminaReduction, 0.f, 1.f);
-    if (StaminaDamage <= 0.f)
+    const float Ratio = PendingHit.SkillHitRow ? PendingHit.SkillHitRow->GuardStaminaDamageRatio : 1.0f;
+    const float StaminaDamage = GuardStaminaDamageBase * Ratio * FMath::Clamp(1.0f - StaminaReduction, 0.0f, 1.0f);
+    if (StaminaDamage <= 0.0f)
     {
-        return 0.f;
+        return 0.0f;
     }
 
-    const FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(GuardStaminaCostEffectClass, 1.f, ASC->MakeEffectContext());
+    const FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(GuardStaminaCostEffectClass, 1.0f, ASC->MakeEffectContext());
     if (false == SpecHandle.IsValid())
     {
-        return 0.f;
+        return 0.0f;
     }
 
-    // Stamina?— ?”?•˜?Š” GE?¼ ?Œ?ˆ˜ë¡? ?„£?Œ
+    // Staminaì— ë”í•˜ëŠ” GEë¼ ìŒìˆ˜ë¡œ ë„£ìŒ
     SpecHandle.Data->SetSetByCallerMagnitude(ROPGameplayTags::Data_Stat_Player_Stamina, -StaminaDamage);
     ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
     return StaminaDamage;
@@ -378,8 +444,8 @@ float UROPPendingHitComponent::ApplyGuardStaminaDamage(const FPendingHit& Pendin
 
 float UROPPendingHitComponent::GetDefenseTimeNow() const
 {
-    // ?›ê²? ?”Œ? ˆ?´?–´ = ?„œë²„ê?€ ì²˜ë¦¬ ì¤‘ì¸ ?´?¼?´?–¸?Š¸ ?´?™ ?‹œê°?
-    // ë°©ì–´ êµ¬ê°„ê³? ê°™ì?€ ê¸°ì?€?„ ?‚¬?š©
+    // ì›ê²© í”Œë ˆì´ì–´ = ì„œë²„ê°€ ì²˜ë¦¬ ì¤‘ì¸ í´ë¼ì´ì–¸íŠ¸ ì´ë™ ì‹œê°
+    // ë°©ì–´ êµ¬ê°„ê³¼ ê°™ì€ ê¸°ì¤€ì„ ì‚¬ìš©
     if (const UROPDefenseWindowComponent* DefenseWindow = UROPGameplayFunctionLibrary::GetDefenseWindowComponent(GetOwner()))
     {
         return DefenseWindow->GetDefenseTimeNow();
@@ -391,12 +457,12 @@ float UROPPendingHitComponent::GetDefenseTimeNow() const
 
 float UROPPendingHitComponent::GetOwnerRoundTripTime() const
 {
-    // ? ‘?†?˜ ?‰ê·? ?™•ë³? ì§€?—° (ì´?) -> ë¦¬ìŠ¨ ?˜¸?Š¤?Š¸ ?“± ?›ê²? ? ‘?†?´ ?—†?œ¼ë©? 0
+    // ì ‘ì†ì˜ í‰ê·  ì™•ë³µ ì§€ì—° (ì´ˆ) -> ë¦¬ìŠ¨ í˜¸ìŠ¤íŠ¸ ë“± ì›ê²© ì ‘ì†ì´ ì—†ìœ¼ë©´ 0
     const APawn* OwnerPawn = Cast<APawn>(GetOwner());
     const APlayerController* PlayerController = OwnerPawn ? Cast<APlayerController>(OwnerPawn->GetController()) : nullptr;
     const UNetConnection* Connection = PlayerController ? PlayerController->GetNetConnection() : nullptr;
 
-    return Connection ? Connection->AvgLag : 0.f;
+    return Connection ? Connection->AvgLag : 0.0f;
 }
 
 void UROPPendingHitComponent::OnClientMoveTimeStampReset(float ResetAmount)
