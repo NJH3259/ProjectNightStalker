@@ -93,8 +93,11 @@ private:
     // 순서 : 모션 4방향 -> 모션 앞/뒤 -> (넉백 계열) 약한 넉백 -> 기본 피격 Hit
     static UAnimMontage* FindHitReactMontage(const AActor* Character, EROPHitMotionType HitMotion, ELOPDirection HitDirection, FName& OutActionName);
 
-    // 피격 움찔 Cue 실행 (서버) : 맞은 캐릭터 ASC -> 모든 클라이언트 | State.Immune.EndureAnim이면 안 함
-    static void ExecuteHitAdditiveCue(const FROPHitResult& HitResult);
+    // 피격 Cue 실행 (서버) : 맞은 캐릭터 ASC -> 모든 클라이언트. 큐 하나에 피격 FX와 움찔을 같이 싣는다
+    // - 피격 FX : 리액션 판정과 무관하게 맞을 때마다 (히트 데이터의 bIgnoreHitFx면 안 함)
+    // - 움찔   : bPlayAdditive일 때만 (State.Immune.EndureAnim이면 안 함)
+    // 둘 다 아니면 보내지 않는다
+    static void ExecuteHitCue(const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow, bool bPlayAdditive);
 
     // 가드 구간(InputWindow.Apply.Guard)에서 가드 입력(State.Guard.InputPress)이 있으면 끝낸다
     // 가드는 이동 컴포넌트 상태라 반응 중엔 켜지지 않음 -> 이 어빌리티가 끝나 State.Reaction.Hit이 떨어지면 바로 가드
@@ -114,6 +117,10 @@ private:
     // 가드 피격 상태 시작/끝 : 이동 정지(서버/클라이언트 각자) + 가드 구간 유지(서버만, 가드 브레이크 제외)
     void BeginGuardReact(EROPHitMotionType HitMotion);
     void EndGuardReact();
+
+    // 가드 피격 시간이 끝남 -> 종료 (가드 키를 누르고 있으면 가드로 이어짐)
+    UFUNCTION()
+    void OnGuardReactTimeEnded();
 
     // 몽타주 끝 / 블렌드 아웃 / 끊김 -> Ability 종료
     UFUNCTION()
@@ -139,11 +146,11 @@ public:
     static void SendHitReactEvent(const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow);
 
     // 가드 피격 이벤트 보내기 (서버) : 가드로 확정된 뒤 부름 -> 강인도/슈퍼아머 판정 없이 가드 피격 / 가드 브레이크 몽타주
-    static void SendGuardReactEvent(const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow, bool bGuardBroken);
+    static void SendGuardReactEvent(const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow, bool bGuardBroken, bool bPerfectGuard = false);
 
-    // EventMagnitude <-> 피격 모션/방향 (모션 x 4 + 방향)
-    static float PackHitReact(EROPHitMotionType HitMotion, ELOPDirection HitDirection);
-    static void UnpackHitReact(float Magnitude, EROPHitMotionType& OutHitMotion, ELOPDirection& OutHitDirection);
+    // EventMagnitude <-> 피격 모션/방향/시간 (모션 x 4 + 방향 + 128 x 밀리초), 시간은 가드 피격만 사용
+    static float PackHitReact(EROPHitMotionType HitMotion, ELOPDirection HitDirection, float Duration = 0.0f);
+    static void UnpackHitReact(float Magnitude, EROPHitMotionType& OutHitMotion, ELOPDirection& OutHitDirection, float& OutDuration);
 
 private:
     UPROPERTY()
