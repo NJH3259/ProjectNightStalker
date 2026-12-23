@@ -45,5 +45,6 @@ void UROPViewModelCurrency::HandleCurrencyChanged(const FGameplayTag& CurrencyTa
     if (CurrencyTag == ROPGameplayTags::Currency_Ergo)
     {
         SetErgo(NewAmount);
+        OnErgoDelta.Broadcast(NewAmount - OldAmount);
     }
 }
