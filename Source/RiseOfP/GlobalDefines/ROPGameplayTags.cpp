@@ -180,6 +180,8 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Data_Damage, "Data.Damage");
     UE_DEFINE_GAMEPLAY_TAG(Data_HealRatio, "Data.HealRatio");
     UE_DEFINE_GAMEPLAY_TAG(Data_Fable_Gain, "Data.Fable.Gain");
+    UE_DEFINE_GAMEPLAY_TAG(Data_Currency, "Data.Currency");
+    UE_DEFINE_GAMEPLAY_TAG(Data_Currency_Amount, "Data.Currency.Amount");
 #pragma endregion
 
 #pragma region [Event]
@@ -255,6 +257,8 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Item_Categories_Consumable_General, "Item.Categories.Consumable.General");
     UE_DEFINE_GAMEPLAY_TAG(Item_Categories_Consumable_General_FableCatalyst, "Item.Categories.Consumable.General.FableCatalyst");
     UE_DEFINE_GAMEPLAY_TAG(Item_Categories_Consumable_Ergo, "Item.Categories.Consumable.Ergo");
+    UE_DEFINE_GAMEPLAY_TAG(Item_Categories_Consumable_Ergo_S, "Item.Categories.Consumable.Ergo.S");
+    UE_DEFINE_GAMEPLAY_TAG(Item_Categories_Consumable_Ergo_M, "Item.Categories.Consumable.Ergo.M");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots, "Item.EquipmentSlots");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_Weapons, "Item.EquipmentSlots.Weapons");
     UE_DEFINE_GAMEPLAY_TAG(Item_EquipmentSlots_Weapons_1, "Item.EquipmentSlots.Weapons.1");
@@ -318,10 +322,12 @@ namespace ROPGameplayTags
 
 #pragma region [HitFx]
     UE_DEFINE_GAMEPLAY_TAG(HitFx_Event_Guard, "HitFx.Event.Guard");
+    UE_DEFINE_GAMEPLAY_TAG(HitFx_Event_Guard_Break, "HitFx.Event.Guard.Break");
     UE_DEFINE_GAMEPLAY_TAG(HitFx_Event_PerfectGuard, "HitFx.Event.PerfectGuard");
     UE_DEFINE_GAMEPLAY_TAG(HitFx_Event_PerfectGuard_Fury, "HitFx.Event.PerfectGuard.Fury");
     UE_DEFINE_GAMEPLAY_TAG(HitFx_Option_Additive, "HitFx.Option.Additive");
     UE_DEFINE_GAMEPLAY_TAG(HitFx_Option_NoFx, "HitFx.Option.NoFx");
+    UE_DEFINE_GAMEPLAY_TAG(HitFx_Option_Dead, "HitFx.Option.Dead");
 #pragma endregion
 
 #pragma region [GameplayCue]
