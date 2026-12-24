@@ -171,17 +171,17 @@ void UROPGA_QuickSlotUse::EndAbility(const FGameplayAbilitySpecHandle Handle,
                 ASC->RemoveLooseGameplayTag(ROPGameplayTags::State_Movement_Immobile);
             }
             bAddedImmobileTag = false;
-            
-            // 아이템 전용 상태 태그 제거
-            if (AddedUseStateTag.IsValid())
-            {
-                if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
-                {
-                    ASC->RemoveLooseGameplayTag(AddedUseStateTag, 1, EGameplayTagReplicationState::CountToOwner);
-                }
-                AddedUseStateTag = FGameplayTag();
-            }
         }
+    }
+    
+    // 아이템 전용 상태 태그 제거
+    if (AddedUseStateTag.IsValid())
+    {
+        if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
+        {
+            ASC->RemoveLooseGameplayTag(AddedUseStateTag, 1, EGameplayTagReplicationState::CountToOwner);
+        }
+        AddedUseStateTag = FGameplayTag();
     }
 
     Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
