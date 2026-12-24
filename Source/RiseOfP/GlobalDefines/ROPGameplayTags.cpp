@@ -28,6 +28,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Input_Ability_Interact, "Input.Ability.Interact");
     UE_DEFINE_GAMEPLAY_TAG(Input_Ability_SelfRevive, "Input.Ability.SelfRevive");
     UE_DEFINE_GAMEPLAY_TAG(Input_Ability_FableArt, "Input.Ability.FableArt");
+    UE_DEFINE_GAMEPLAY_TAG(Input_Ability_FableHandle, "Input.Ability.FableHandle");
 #pragma endregion
 
 #pragma region [Monster]
@@ -111,6 +112,10 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(State_Mark_RoseSword_Handle, "State.Mark.RoseSword.Handle");
 
     UE_DEFINE_GAMEPLAY_TAG(State_Weapon_Transform, "State.Weapon.Transform");
+    UE_DEFINE_GAMEPLAY_TAG(State_Buff, "State.Buff");
+    UE_DEFINE_GAMEPLAY_TAG(State_Buff_ConsumeOnMeleeHit, "State.Buff.ConsumeOnMeleeHit");
+    UE_DEFINE_GAMEPLAY_TAG(State_Buff_Fable_StaminaUp, "State.Buff.Fable.StaminaUp");
+    UE_DEFINE_GAMEPLAY_TAG(State_Buff_Fable_Resolve, "State.Buff.Fable.Resolve");
     UE_DEFINE_GAMEPLAY_TAG(State_Downed, "State.Downed");
     UE_DEFINE_GAMEPLAY_TAG(State_Downed_Settled, "State.Downed.Settled");
     UE_DEFINE_GAMEPLAY_TAG(State_Downed_InPlace, "State.Downed.InPlace");
@@ -236,6 +241,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Event_HitCheck, "Event.HitCheck");
     UE_DEFINE_GAMEPLAY_TAG(Event_HitCheck_Open, "Event.HitCheck.Open");
     UE_DEFINE_GAMEPLAY_TAG(Event_HitCheck_Close, "Event.HitCheck.Close");
+    UE_DEFINE_GAMEPLAY_TAG(Event_HitCheck_Repulse, "Event.HitCheck.Repulse");
     UE_DEFINE_GAMEPLAY_TAG(Event_StaminaRegenBlock, "Event.StaminaRegenBlock");
     UE_DEFINE_GAMEPLAY_TAG(Event_StaminaRegenBlock_Open, "Event.StaminaRegenBlock.Open");
     UE_DEFINE_GAMEPLAY_TAG(Event_StaminaRegenBlock_Close, "Event.StaminaRegenBlock.Close");
@@ -325,6 +331,7 @@ namespace ROPGameplayTags
 #pragma region [HitFx]
     UE_DEFINE_GAMEPLAY_TAG(HitFx_Event_Guard, "HitFx.Event.Guard");
     UE_DEFINE_GAMEPLAY_TAG(HitFx_Event_Guard_Break, "HitFx.Event.Guard.Break");
+    UE_DEFINE_GAMEPLAY_TAG(HitFx_Event_Guard_Strong, "HitFx.Event.Guard.Strong");
     UE_DEFINE_GAMEPLAY_TAG(HitFx_Event_PerfectGuard, "HitFx.Event.PerfectGuard");
     UE_DEFINE_GAMEPLAY_TAG(HitFx_Event_PerfectGuard_Fury, "HitFx.Event.PerfectGuard.Fury");
     UE_DEFINE_GAMEPLAY_TAG(HitFx_Option_Additive, "HitFx.Option.Additive");
@@ -339,5 +346,6 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Mark_RoseSword_Explode, "GameplayCue.Mark.RoseSword.Explode");
     UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Mark_RoseSword_ExplodeHandle, "GameplayCue.Mark.RoseSword.ExplodeHandle");
     UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Character_HitFx, "GameplayCue.Character.HitFx");
+    UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Buff_Fable_StaminaUp, "GameplayCue.Buff.Fable.StaminaUp");
 #pragma endregion
 }
