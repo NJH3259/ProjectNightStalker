@@ -213,6 +213,15 @@ void AROPPlayerController::ClientNotifyDamageDealt_Implementation(AActor* Target
         return;
     }
 
+    /* 지금 보스면 보스 체력바의 숫자로 (보스는 머리 위 체력바를 쓰지 않는다) */
+    if (AROPHUD* ROPHUD = GetHUD<AROPHUD>())
+    {
+        if (ROPHUD->NotifyBossDamageDealt(Target, Damage))
+        {
+            return;
+        }
+    }
+
     if (UROPHeadTagComponent* HeadTag = UROPGameplayFunctionLibrary::GetHeadTagComponent(Target))
     {
         HeadTag->AddDealtDamage(Damage);

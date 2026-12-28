@@ -2,15 +2,19 @@
 
 
 #include "ROPMonsterSkillComponent.h"
-#include <AbilitySystemComponent.h>
-#include <AbilitySystemGlobals.h>
-#include <GameFramework/Actor.h>
-#include <FunctionLibrary/ROPGameplayFunctionLibrary.h>
 #include <Engine/World.h>
-#include <Data/MonsterSkill/ROPMonsterSkillSetData.h>
-#include <Data/MonsterSkill/ROPMonsterSkillData.h>
-#include <GlobalDefines/ROPLogDefines.h>
+#include <TimerManager.h>
 #include <HAL/IConsoleManager.h>
+#include <GameFramework/Actor.h>
+#include <AbilitySystemGlobals.h>
+#include <AbilitySystemComponent.h>
+
+#include <GlobalDefines/ROPGameplayTags.h>
+#include <GlobalDefines/ROPLogDefines.h>
+#include <Data/MonsterSkill/ROPMonsterSkillData.h>
+#include <Data/MonsterSkill/ROPMonsterSkillSetData.h>
+#include <FunctionLibrary/ROPGameplayFunctionLibrary.h>
+#include <AbilitySystem/Subsystem/ROPDamageEventSubsystem.h>
 
 // 몬스터 스킬 디버그 로그 : 1 = 전투 시작(스킬별 초기 쿨타임)·끝, 스킬 사용(전투 시작 후 몇 초, 건 쿨타임)
 static TAutoConsoleVariable<int32> CVarROPMonsterSkillDebug(
@@ -28,6 +32,8 @@ UROPMonsterSkillComponent::UROPMonsterSkillComponent()
 
 void UROPMonsterSkillComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    UnregisterDamageEvent();
+
     ClearMonsterStateTags();
     Super::EndPlay(EndPlayReason);
 }
@@ -324,6 +330,7 @@ void UROPMonsterSkillComponent::SetGlobalCooldown(float Min, float Max)
 {
     /* 남은 전역 쿨타임이 더 길면 그대로 둔다 (짧은 값으로 덮어써서 줄어들지 않게) */
     GlobalReadyTime = FMath::Max(GlobalReadyTime, GetNow() + FMath::FRandRange(Min, Max));
+    bUsedSkillSinceRest = false;
 
     if (IsDebugLogEnabled())
     {
@@ -366,6 +373,7 @@ double UROPMonsterSkillComponent::GetNow() const
 
 void UROPMonsterSkillComponent::SetSkillSet(const UROPMonsterSkillSetData* InSkillSet)
 {
+    UnregisterDamageEvent();
     ClearMonsterStateTags();
     SkillSet = InSkillSet;
 
@@ -374,6 +382,7 @@ void UROPMonsterSkillComponent::SetSkillSet(const UROPMonsterSkillSetData* InSki
     GlobalReadyTime = 0.0;
     bInCombat = false;
     SkillUseCount = 0;
+    bUsedSkillSinceRest = false;
 
     if (!SkillSet)
     {
@@ -397,6 +406,7 @@ void UROPMonsterSkillComponent::BeginCombat()
     }
 
     bInCombat = true;
+    RegisterDamageEvent();
     RestartStateTimer();
 
     /* 테이블의 모든 스킬에 초기 쿨타임 */
@@ -421,10 +431,12 @@ void UROPMonsterSkillComponent::BeginCombat()
 
 void UROPMonsterSkillComponent::EndCombat()
 {
+    UnregisterDamageEvent();
     ClearMonsterStateTags();
     ClearChosenSkill();
     ResetCooldowns();
     SkillUseCount = 0;
+    bUsedSkillSinceRest = false;
     bInCombat = false;
     TimerEndTimes.Reset();
 
@@ -492,6 +504,7 @@ void UROPMonsterSkillComponent::StartCooldown(const UROPMonsterSkillData* Skill,
 void UROPMonsterSkillComponent::AddSkillUseCount()
 {
     ++SkillUseCount;
+    bUsedSkillSinceRest = true;
 
     if (IsDebugLogEnabled())
     {
@@ -507,6 +520,14 @@ void UROPMonsterSkillComponent::ResetSkillUseCount()
     }
 
     SkillUseCount = 0;
+}
+
+void UROPMonsterSkillComponent::NotifySkillStarted(const UROPMonsterSkillData* Skill)
+{
+    if (Skill)
+    {
+        OnSkillStarted.Broadcast(Skill);
+    }
 }
 
 void UROPMonsterSkillComponent::SetCurrentSkillTarget(AActor* InTarget)
@@ -598,3 +619,84 @@ double UROPMonsterSkillComponent::GetRemainingTime(FName TimerName) const
         ? FMath::Max(0.0, *EndTime - GetNow())
         : 0.0;
 }
+
+#pragma region TakeDamage
+
+void UROPMonsterSkillComponent::RegisterDamageEvent()
+{
+    if (!bUseTakeDamage || DamageEventHandle.IsValid())
+    {
+        return;
+    }
+
+    if (!GetOwner() || !GetOwner()->HasAuthority())
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    UROPDamageEventSubsystem* DamageSubsystem =
+        World->GetSubsystem<UROPDamageEventSubsystem>();
+
+    if (DamageSubsystem)
+    {
+        // 피해 확정 시 호출. 
+        DamageEventHandle = DamageSubsystem->OnDamageApplied.AddUObject(this, &ThisClass::HandleDamageApplied);
+    }
+}
+
+void UROPMonsterSkillComponent::UnregisterDamageEvent()
+{
+    if (UWorld* World = GetWorld())
+    {
+        if (UROPDamageEventSubsystem* DamageSubsystem =
+            World->GetSubsystem<UROPDamageEventSubsystem>())
+        {
+            DamageSubsystem->OnDamageApplied.Remove(DamageEventHandle);
+        }
+
+        World->GetTimerManager().ClearTimer(TakeDamageTimerHandle);
+    }
+
+    DamageEventHandle.Reset();
+}
+
+void UROPMonsterSkillComponent::HandleDamageApplied(const FROPDamageEvent& DamageEvent)
+{
+    // 자신이 피해를 받은 경우만 처리
+    if (DamageEvent.Target != GetOwner() || DamageEvent.Damage <= 0.f)
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    // 피격 상태 부여
+    if (!AddMonsterStateTag(ROPGameplayTags::State_Monster_TakeDamage))
+    {
+        return;
+    }
+
+    // 다시 피격되면 유지 시간 갱신
+    World->GetTimerManager().SetTimer(
+        TakeDamageTimerHandle,
+        this,
+        &ThisClass::ClearTakeDamageTag,
+        TakeDamageDuration,
+        false);
+}
+
+void UROPMonsterSkillComponent::ClearTakeDamageTag()
+{
+    RemoveMonsterStateTag(ROPGameplayTags::State_Monster_TakeDamage);
+}
+#pragma endregion

@@ -69,6 +69,10 @@ public:
        타격의 소모량 = 히트 데이터 ConsumeStaminaPoint + 이 값 x 히트 데이터 ConsumeStaminaRatio */
     UPROPERTY(EditDefaultsOnly, Category = "Weapon|Stamina", meta = (ClampMin = "0.0"))
     float BaseStaminaCost = 0.f;
+
+    /* 강인도 공격력 : 한 대 때릴 때 강인도를 깎는 양 (히트 데이터의 ToughDamageRatio를 곱한다) */
+    UPROPERTY(EditDefaultsOnly, Category = "Weapon|Tough", meta = (ClampMin = "0.0"))
+    float ToughPower = 1.f;
 };
 
 // 아이템 사용 방법의 분기 처리를 위한 Enum -> 그라인더의 경우 홀드를 통해 아이템 사용

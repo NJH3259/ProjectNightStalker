@@ -154,8 +154,8 @@ private:
     // 몽타주가 끝났거나 다른 몽타주에 밀려났는데 닫히지 않은 구간을 닫음 (이런 재생은 노티파이가 Close를 보내지 않음)
     void CloseStaleWindows();
 
-    // 벽 튕김 검사 시작
-    void StartRepulseCheck(const UROPAnimNotifyState_Repulse* Notify);
+    // 벽 튕김 검사 시작 (CheckTime : 검사 시간(초) = Repulse 노티파이 구간 길이)
+    void StartRepulseCheck(const UROPAnimNotifyState_Repulse* Notify, float CheckTime);
 
     // 지난 틱 -> 이번 틱에 날이 지나간 자리를 검사 -> 튕겼으면 true (공격이 끊기므로 이번 틱 판정은 안 함)
     bool TickRepulseCheck();
@@ -164,13 +164,13 @@ private:
     static bool IsWindowStale(const FActiveWindow& Window);
 
     // 때릴 수 있는 대상인지 확인하는 함수 -> Hurtbox반환 없으면 nullptr
-    UROPHurtboxComponent* GetHittableHurtbox(AActor* Target) const;
+    //UROPHurtboxComponent* GetHittableHurtbox(AActor* Target) const;
 
     // 공격자와 맞은 점 사이가 지형/벽/소품에 막혔는지 확인하는 함수
-    bool IsBlockedByWall(const AActor* Attacker, const AActor* Target, const FVector& HitPoint, FHitResult& OutBlockHit) const;
+    //bool IsBlockedByWall(const AActor* Attacker, const AActor* Target, const FVector& HitPoint, FHitResult& OutBlockHit) const;
 
     // 대상이 무적이라 이 Hit를 버려야 하는지 여부 반환 함수
-    bool IsTargetInvulnerable(const AActor* Target, const FROPSkillHitRow* SkillHitRow, const TCHAR*& OutReason) const;
+    //bool IsTargetInvulnerable(const AActor* Target, const FROPSkillHitRow* SkillHitRow, const TCHAR*& OutReason) const;
 
     // 이 구간에서 대상을 (다시) 때릴 수 있는지 (중복 / 다단 히트)
     bool CanHitAgain(const FActiveWindow& Window, const AActor* Target, double Now) const;
