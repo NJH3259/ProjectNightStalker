@@ -577,6 +577,34 @@ void AROPPlayerController::ROPAddFable(float Amount)
 #endif
 }
 
+void AROPPlayerController::ROPAddLegionGauge(float Amount)
+{
+#if !UE_BUILD_SHIPPING
+    if (ForwardTestCommandToServer(FString::Printf(TEXT("ROPAddLegionGauge %f"), Amount)))
+    {
+        return;
+    }
+
+    UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(PlayerState);
+    const UROPAttributeSetPlayer* PlayerSet = ASC ? ASC->GetSet<UROPAttributeSetPlayer>() : nullptr;
+    if (nullptr == PlayerSet)
+    {
+        ClientMessage(TEXT("ROPAddLegionGauge : no player attribute set"));
+        return;
+    }
+
+    /* 콘솔에서 값을 빼고 입력하면 0으로 들어온다 -> 가득 채우기 */
+    Amount = FMath::IsNearlyZero(Amount) ? PlayerSet->GetMaxLegionGauge() : Amount;
+
+    /* 시험용이라 GE 없이 기본값을 바로 바꾼다. PreAttributeChange는 현재값만 자르므로 기본값이 최대를 넘지 않게 여기서 자른다 */
+    const float NewGauge = FMath::Clamp(PlayerSet->GetLegionGauge() + Amount, 0.f, PlayerSet->GetMaxLegionGauge());
+    ASC->SetNumericAttributeBase(UROPAttributeSetPlayer::GetLegionGaugeAttribute(), NewGauge);
+
+    ClientMessage(FString::Printf(TEXT("ROPAddLegionGauge : %+.0f -> %.0f / %.0f"),
+        Amount, PlayerSet->GetLegionGauge(), PlayerSet->GetMaxLegionGauge()));
+#endif
+}
+
 void AROPPlayerController::ROPTestFx(const FString& SystemName, float Interval)
 {
 #if !UE_BUILD_SHIPPING

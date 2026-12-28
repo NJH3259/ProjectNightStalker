@@ -1201,6 +1201,8 @@ void AROPHUD::BindAbilitySystem(UAbilitySystemComponent* ASC)
     Bind(UROPAttributeSetPlayer::GetMaxStaminaAttribute(), &ThisClass::OnMaxStaminaChanged);
     Bind(UROPAttributeSetPlayer::GetFableAttribute(), &ThisClass::OnFableChanged);
     Bind(UROPAttributeSetPlayer::GetMaxFableAttribute(), &ThisClass::OnMaxFableChanged);
+    Bind(UROPAttributeSetPlayer::GetLegionGaugeAttribute(), &ThisClass::OnLegionGaugeChanged);
+    Bind(UROPAttributeSetPlayer::GetMaxLegionGaugeAttribute(), &ThisClass::OnMaxLegionGaugeChanged);
 
     /* 셀프 소생 안내 (태그는 조작 중인 클라이언트에 로컬로 붙는다) */
     DownedSettledTagHandle = ASC->RegisterGameplayTagEvent(ROPGameplayTags::State_Downed_Settled, EGameplayTagEventType::NewOrRemoved)
@@ -1222,6 +1224,8 @@ void AROPHUD::BindAbilitySystem(UAbilitySystemComponent* ASC)
     PlayerStatusViewModel->SetStamina(ASC->GetNumericAttribute(UROPAttributeSetPlayer::GetStaminaAttribute()));
     PlayerStatusViewModel->SetMaxFable(ASC->GetNumericAttribute(UROPAttributeSetPlayer::GetMaxFableAttribute()));
     PlayerStatusViewModel->SetFable(ASC->GetNumericAttribute(UROPAttributeSetPlayer::GetFableAttribute()));
+    PlayerStatusViewModel->SetMaxLegionGauge(ASC->GetNumericAttribute(UROPAttributeSetPlayer::GetMaxLegionGaugeAttribute()));
+    PlayerStatusViewModel->SetLegionGauge(ASC->GetNumericAttribute(UROPAttributeSetPlayer::GetLegionGaugeAttribute()));
 }
 
 void AROPHUD::UnbindAbilitySystem()
@@ -1275,6 +1279,16 @@ void AROPHUD::OnFableChanged(const FOnAttributeChangeData& Data)
 void AROPHUD::OnMaxFableChanged(const FOnAttributeChangeData& Data)
 {
     PlayerStatusViewModel->SetMaxFable(Data.NewValue);
+}
+
+void AROPHUD::OnLegionGaugeChanged(const FOnAttributeChangeData& Data)
+{
+    PlayerStatusViewModel->SetLegionGauge(Data.NewValue);
+}
+
+void AROPHUD::OnMaxLegionGaugeChanged(const FOnAttributeChangeData& Data)
+{
+    PlayerStatusViewModel->SetMaxLegionGauge(Data.NewValue);
 }
 
 void AROPHUD::OnDownedSettledTagChanged(const FGameplayTag Tag, int32 NewCount)
