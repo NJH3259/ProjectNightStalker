@@ -34,6 +34,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_FableArt);
     /* 가드 키를 누른 채 누른 페이블아츠 (손잡이 페이블). 입력 매핑의 코드 액션 트리거가 일반 페이블아츠 입력과 구분해 준다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_FableHandle);
+    /* 리전암 (원작 PC 왼쪽 Ctrl / 패드 LT). 누르면 차지, 일찍 떼면 짧은 공격 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_LegionArm);
 #pragma endregion
 
 #pragma region [Monster]
@@ -56,6 +58,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Guard);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Attack);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Attack_Combo);
+    /* 리전암 (UROPGA_PlayerLegionArm). Attack 아래라 공격을 끊는 것(회피, 낙하)이 리전암도 끊는다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Attack_LegionArm);
     /* 회피(대시) (UROPGA_Dodge) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Dodge);
     /* 상호작용 어빌리티 (실행 중 State.Action.Interact). 종류별 하위 태그 */
@@ -88,6 +92,7 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_SelfRevive);
     /* 피격 리액션 : 공격에 맞아 경직·넉백 등 (기절·사망 중에는 발동하지 않음) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_Hit);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_WirePulled);
     /* 낙하 : 바닥이 없어져 떨어지는 동안 (UROPGA_Falling) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_Falling);
     /* 착지 : 낙하 뒤 바닥에 닿았을 때의 착지 동작 (UROPGA_Land) */
@@ -146,6 +151,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_GettingUp);
     /* 피격 반응 동작 중 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_Hit);
+    /* 퍼펫 스트링에 끌려오는 중. State.Reaction.Hit의 하위라 몬스터 AI가 피격 중과 똑같이 멈춘다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_Hit_WirePulled);
     /* 다운으로 넘어짐 / 누워 있는 중 (UROPGA_HitReact 다운 단계, 루즈 태그). 이때 다운이 아닌 히트는 움찔만 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_Down);
     /* 무적 (서버가 GE로 부여, 모든 클라이언트에 복제). 피격 판정이 맞는 순간에 본다.
@@ -231,6 +238,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_FableArt);
     /* 손잡이 페이블아츠 입력 적용 구간 (원작 AllowInput_FableHandle). 이 구간이 열려 있으면 실행 중인 동작을 끊고 손잡이 페이블아츠를 쓸 수 있다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_FableHandle);
+    /* 리전암 입력 적용 구간 (원작 ApplyInput_SlaveArm). 일반 공격·대시 중이면 끊고 리전암으로, 리전암 중이면 다음 타로 넘어간다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_LegionArm);
     /* 몽타주가 끝까지 재생된 순간 (몽타주에 노티파이로 놓지 않는다). 콤보 표에서 입력 없이 이 구간을 단 연결 = 끝나면 이어 재생할 동작 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(InputWindow_Apply_MontageEnd);
     /* 서버가 정하는 몽타주 끝 연결의 결정 시점 (몽타주에 이 태그의 입력 구간 노티파이를 놓는다. 입력과는 무관).
@@ -250,6 +259,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Combo_Attack);
     /* 페이블아츠 콤보 (입력 Input.Ability.FableArt) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Combo_FableArt);
+    /* 리전암 콤보 (입력 Input.Ability.LegionArm). 액션 그룹이 아니라 리전암 아이템의 동작 데이터에 있다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Combo_LegionArm);
 #pragma endregion
 
 #pragma region [DefenseWindow]
@@ -318,6 +329,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_BossPhaseReset);
     /* 공격이 맞고 데미지가 확정됨 (서버) → 피격 리액션 Ability 발동. ContextHandle = 피격 모션·방향·시간 (FROPGameplayEffectContext) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Hit);
+    /* 퍼펫 스트링에 맞아 끌려온다 (서버). Instigator = 당기는 캐릭터, OptionalObject = 퍼펫 스트링 액터. UROPGA_WirePulled가 받는다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_WirePulled);
     /* 기절 몽타주 끝 노티파이가 보낸다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Downed_Settled);
 
@@ -344,6 +357,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Item_UseItem);
     /* 투사체 발사 (UROPAnimNotify_FireProjectile, 서버) : OptionalObject = 보낸 노티파이, OptionalObject2 = 메시 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Projectile_Fire);
+    /* 퍼펫 스트링이 줄을 쏘는 순간 (발사 몽타주의 Gameplay Event 노티파이). UROPGA_PuppetString이 받는다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_LegionArm_LaunchWire);
     /* 몬스터 스킬(콤보) 발동 이벤트 (UROPGA_MonsterComboAttack의 트리거). 데이터 : Target = 대상, TargetData = 시작 동작 이름 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_MonsterSkill);
     /* 몬스터 등장 Ability 발동 (MakeOpeningEventData : OptionalObject = 등장 몽타주, Target = 이미 있는 대상) */

@@ -3,6 +3,7 @@
 
 #include "ROPGA_PlayerComboAttack.h"
 #include <AbilitySystemComponent.h>
+#include <AbilitySystem/Component/ROPAbilitySystemComponent.h>
 #include <AbilitySystem/Defines/ROPAbilityStructs.h>
 #include <GlobalDefines/ROPGameplayTags.h>
 #include <GlobalDefines/ROPLogDefines.h>
@@ -32,6 +33,9 @@ UROPGA_PlayerComboAttack::UROPGA_PlayerComboAttack()
 
     /* 약 / 강 입력에 따라 시작 동작이 달라진다. 발동 입력을 서버도 알 수 있게 이벤트 데이터로 발동한다 */
     SetActivateWithInputEvent(true);
+
+    /* 리전암 몽타주의 공격 구간에서도 끊고 시작한다 (리전암도 State.UseAbility.Attack을 붙이므로 통과 태그는 부모의 것으로 된다) */
+    CancelAbilitiesWithTag.AddTag(ROPGameplayTags::Ability_Action_Attack_LegionArm);
 }
 
 void UROPGA_PlayerComboAttack::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
@@ -39,9 +43,11 @@ void UROPGA_PlayerComboAttack::ActivateAbility(const FGameplayAbilitySpecHandle 
     ReservedInputTag = FGameplayTag();
     HeldInputTags.Reset();
 
-    /* 발동시킨 입력은 지금 눌려 있다. (발동 입력은 OnNotifyAbilityInput으로 오지 않으므로 여기서 넣는다)
-       강공격으로 시작해 곧바로 떼면 차지 구간이 열릴 때 일반 강공격으로 넘어간다. */
-    if (IsLocallyControlled() && TriggerEventData && TriggerEventData->EventTag.IsValid())
+    /* 발동시킨 입력이 지금 눌려 있으면 기록한다. (발동 입력은 OnNotifyAbilityInput으로 오지 않으므로 여기서 넣는다)
+       강공격으로 시작해 곧바로 떼면 차지 구간이 열릴 때 일반 강공격으로 넘어간다.
+       선입력으로 발동했으면 그 사이에 이미 뗐을 수 있으므로 ASC에 확인한다 */
+    const UROPAbilitySystemComponent* ROPASC = ActorInfo ? Cast<UROPAbilitySystemComponent>(ActorInfo->AbilitySystemComponent.Get()) : nullptr;
+    if (IsLocallyControlled() && TriggerEventData && TriggerEventData->EventTag.IsValid() && ROPASC && ROPASC->IsInputHeld(TriggerEventData->EventTag))
     {
         HeldInputTags.AddTag(TriggerEventData->EventTag);
     }
@@ -434,7 +440,7 @@ void UROPGA_PlayerComboAttack::ApplyFableGainOnHit(const FROPHitResult& HitResul
     }
 
     const float GainRatio = SkillHitRow ? SkillHitRow->FableGainRatio : 0.f;
-    const float WeaponGain = GetWeaponFableGainOnAttack();
+    const float WeaponGain = GetFableGainOnAttack();
     const float Gain = WeaponGain * GainRatio;
 
     if (CVarROPDebugFable.GetValueOnGameThread() >= 1)
@@ -459,7 +465,7 @@ void UROPGA_PlayerComboAttack::ApplyFableGainOnHit(const FROPHitResult& HitResul
     ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
 }
 
-float UROPGA_PlayerComboAttack::GetWeaponFableGainOnAttack() const
+float UROPGA_PlayerComboAttack::GetFableGainOnAttack() const
 {
     const FROPItemProperty_Weapon* Weapon = UROPGameplayFunctionLibrary::GetEquippedWeaponProperty(GetAvatarActorFromActorInfo());
     return Weapon ? Weapon->FableGainOnAttack : 0.f;
