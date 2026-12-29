@@ -17,6 +17,7 @@
 #include <UI/ViewModel/ROPViewModelDepartureInfo.h>
 #include <UI/ViewModel/ROPViewModelListMenu.h>
 #include <UI/ViewModel/ROPViewModelTravel.h>
+#include <UI/ViewModel/ROPViewModelLegionArmExchange.h>
 #include <UI/ViewModel/ROPViewModelConfirmPopup.h>
 #include <UI/ViewModel/ROPViewModelGameMenu.h>
 #include <UI/ViewModel/ROPViewModelSetting.h>
@@ -147,6 +148,7 @@ void AROPHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
     /* 메뉴가 떠 있는 채로 HUD가 없어지면 입력 모드·커서를 되돌린다 (뷰모델을 빼기 전에) */
     CloseGameMenu();
     CloseConfirmPopup();
+    CloseLegionArmExchange();
     CloseTravelScreen();
     CloseListMenu();
     UnbindAbilitySystem();
@@ -547,6 +549,10 @@ void AROPHUD::CreateViewModels()
     TravelViewModel = NewObject<UROPViewModelTravel>(this);
     Register(UROPViewModelTravel::StaticClass(), TravelViewModelName, TravelViewModel);
 
+    /* 리전 암 교체 화면 (공작 기계) */
+    LegionArmExchangeViewModel = NewObject<UROPViewModelLegionArmExchange>(this);
+    Register(UROPViewModelLegionArmExchange::StaticClass(), LegionArmExchangeViewModelName, LegionArmExchangeViewModel);
+
     /* 확인 팝업 */
     ConfirmPopupViewModel = NewObject<UROPViewModelConfirmPopup>(this);
     Register(UROPViewModelConfirmPopup::StaticClass(), ConfirmPopupViewModelName, ConfirmPopupViewModel);
@@ -642,6 +648,7 @@ void AROPHUD::ReleaseViewModels()
                                                         DepartureInfoViewModel, 
                                                         ListMenuViewModel, 
                                                         TravelViewModel, 
+                                                        LegionArmExchangeViewModel,
                                                         ConfirmPopupViewModel, 
                                                         GameMenuViewModel,
                                                         SettingViewModel,
@@ -677,6 +684,7 @@ void AROPHUD::ReleaseViewModels()
     DepartureInfoViewModel = nullptr;
     ListMenuViewModel = nullptr;
     TravelViewModel = nullptr;
+    LegionArmExchangeViewModel = nullptr;
     ConfirmPopupViewModel = nullptr;
     GameMenuViewModel = nullptr;
     SettingViewModel = nullptr;
@@ -800,6 +808,43 @@ bool AROPHUD::IsTravelScreenOpen() const
     return TravelViewModel && TravelViewModel->GetIsOpen();
 }
 
+#pragma endregion
+
+#pragma region [Legion Arm Exchange]
+bool AROPHUD::OpenLegionArmExchange()
+{
+    if (!LegionArmExchangeViewModel || !InventoryViewModel || !InventoryViewModel->GetBoundInventory() || !GetOwningPlayerController())
+    {
+        return false;
+    }
+
+    /* 보여 줄 위젯이 없으면 열지 않는다 (입력만 UI로 넘어가 갇힌다) */
+    if (!LegionArmExchangeViewModel->HasView())
+    {
+        ROP_LOG(LogROPGame, Warning, TEXT("Legion arm exchange has no view (place a UROPWidgetLegionArmExchange widget in the main HUD widget)."));
+        return false;
+    }
+
+    /* 이미 떠 있으면 닫고 새로 연다 (이전에 띄운 쪽의 연결을 비운다) */
+    CloseLegionArmExchange();
+
+    PushUIScreen(LegionArmExchangeViewModel);
+    LegionArmExchangeViewModel->OpenScreen(InventoryViewModel);
+    return true;
+}
+
+void AROPHUD::CloseLegionArmExchange()
+{
+    if (IsLegionArmExchangeOpen())
+    {
+        PopUIScreen(LegionArmExchangeViewModel);
+    }
+}
+
+bool AROPHUD::IsLegionArmExchangeOpen() const
+{
+    return LegionArmExchangeViewModel && LegionArmExchangeViewModel->GetIsOpen();
+}
 #pragma endregion
 
 #pragma region [Confirm Popup]

@@ -27,6 +27,7 @@ class UROPViewModelInventory;
 class UROPWidgetGameHUD;
 class UROPViewModelListMenu;
 class UROPViewModelTravel;
+class UROPViewModelLegionArmExchange;
 class UROPViewModelConfirmPopup;
 class UROPViewModelGameMenu;
 class UROPViewModelSetting;
@@ -77,6 +78,7 @@ public:
     UROPViewModelReviveGauge* GetReviveGaugeViewModel() const { return ReviveGaugeViewModel; }
     UROPViewModelHUDCountdown* GetCountdownViewModel() const { return CountdownViewModel; }
     UROPViewModelTravel* GetTravelViewModel() const { return TravelViewModel; }
+    UROPViewModelLegionArmExchange* GetLegionArmExchangeViewModel() const { return LegionArmExchangeViewModel; }
     UROPViewModelInventory* GetInventoryViewModel() const { return InventoryViewModel; }
     UROPViewModelQuickSlot* GetQuickSlotViewModel() const { return QuickSlotViewModel; }
     UROPViewModelEquipment* GetEquipmentViewModel() const { return EquipmentViewModel; }
@@ -155,6 +157,22 @@ public:
 
     bool IsTravelScreenOpen() const;
 
+#pragma endregion
+
+#pragma region [Legion Arm Exchange]
+public:
+    /**
+     * 리전 암 교체 화면(원작 UIW_SlaveArm_Equipment)을 띄운다. 내용은 인벤토리 ViewModel에서 읽는다.
+     * 이동 화면과 같이 다른 화면(예 : 목록 메뉴) 위에 뜨고, 스스로 닫지 않는다
+     *  → 띄운 쪽이 GetLegionArmExchangeViewModel()의 델리게이트를 받아 CloseLegionArmExchange()를 부른다 (이 함수가 true를 돌려준 뒤에 연결한다)
+     * 인벤토리가 없거나 화면을 보여 줄 위젯이 없으면 false.
+     */
+    bool OpenLegionArmExchange();
+
+    /* 교체 화면을 닫는다. 떠 있지 않으면 아무것도 하지 않는다 */
+    void CloseLegionArmExchange();
+
+    bool IsLegionArmExchangeOpen() const;
 #pragma endregion
 
 #pragma region [Confirm Popup]
@@ -448,6 +466,9 @@ private:
     TObjectPtr<UROPViewModelTravel> TravelViewModel;
 
     UPROPERTY()
+    TObjectPtr<UROPViewModelLegionArmExchange> LegionArmExchangeViewModel;
+
+    UPROPERTY()
     TObjectPtr<UROPViewModelConfirmPopup> ConfirmPopupViewModel;
 
     UPROPERTY()
@@ -615,6 +636,10 @@ protected:
     /* 위젯이 전역 컬렉션에서 이동 화면 뷰모델을 찾을 때 쓰는 이름 (UROPWidgetTravel::ViewModelName과 같아야 한다) */
     UPROPERTY(EditDefaultsOnly, Category = "UI|ViewModel")
     FName TravelViewModelName = TEXT("Travel");
+
+    /* 위젯이 전역 컬렉션에서 리전 암 교체 화면 뷰모델을 찾을 때 쓰는 이름 (UROPWidgetLegionArmExchange::ViewModelName과 같아야 한다) */
+    UPROPERTY(EditDefaultsOnly, Category = "UI|ViewModel")
+    FName LegionArmExchangeViewModelName = TEXT("LegionArmExchange");
 
     /* 위젯이 전역 컬렉션에서 확인 팝업 뷰모델을 찾을 때 쓰는 이름 (UROPWidgetConfirmPopup::ViewModelName과 같아야 한다) */
     UPROPERTY(EditDefaultsOnly, Category = "UI|ViewModel")

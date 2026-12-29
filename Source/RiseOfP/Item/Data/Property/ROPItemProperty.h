@@ -76,6 +76,19 @@ public:
     float ToughPower = 1.f;
 };
 
+/* 리전암 기능 설명 한 줄 (교체 화면에 표시. 원작 SlaveArmTreeInfo의 이름과 설명) */
+USTRUCT(BlueprintType)
+struct FROPLegionArmFeature
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LegionArm")
+    FText Name;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LegionArm", meta = (MultiLine = "true"))
+    FText Description;
+};
+
 /* 리전암 관련 속성. 팔의 모습은 AttachActor(AROPLegionArmBase 자식, 소켓 비움), 어빌리티는 GrantAbility로 지정한다 */
 USTRUCT(BlueprintType, DisplayName = "LegionArm")
 struct FROPItemProperty_LegionArm : public FROPItemProperty
@@ -98,6 +111,10 @@ public:
     /* 공격 적중 시 페이블 충전 기준값 (원작 _attack_gain_frenzy_point_passive). 히트 데이터 FableGainRatio를 곱한다 */
     UPROPERTY(EditDefaultsOnly, Category = "LegionArm", meta = (ClampMin = "0.0"))
     float FableGainOnAttack = 0.f;
+
+    /* 교체 화면에 보일 기능 설명 (예 : 추적 / 회피 / 공격 연계). 표시만 한다 */
+    UPROPERTY(EditDefaultsOnly, Category = "LegionArm")
+    TArray<FROPLegionArmFeature> Features;
 };
 
 // 아이템 사용 방법의 분기 처리를 위한 Enum -> 그라인더의 경우 홀드를 통해 아이템 사용
