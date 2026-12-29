@@ -713,6 +713,7 @@ void UROPGA_ComboAttackBase::OnFireProjectileEvent(FGameplayEventData Payload)
     FROPProjectileLaunchParams Params;
     Params.Data = Notify->ProjectileData;
     Params.Attacker = Avatar;
+    Params.Target = GetProjectileTarget();
     Params.DamageEffectClass = HitDamageEffectClass;
     Params.SpawnTransform = Notify->GetSpawnTransform(Mesh);
 
@@ -957,6 +958,14 @@ bool UROPGA_ComboAttackBase::TryPlayFollowUp()
     return IsActive();
 }
 
+void UROPGA_ComboAttackBase::OpenInputWindow(const FGameplayTag& WindowTag)
+{
+    if (InputWindowTask)
+    {
+        InputWindowTask->OpenInputWindow(WindowTag);
+    }
+}
+
 bool UROPGA_ComboAttackBase::HasServerDecidedFollowUp() const
 {
     const TArray<FROPComboLink>* Links = AdvanceComboTask ? AdvanceComboTask->GetCurrentLinks() : nullptr;
@@ -993,6 +1002,11 @@ const FROPComboLink* UROPGA_ComboAttackBase::FindFollowUpLinkTo(const FName& Nex
     }
 
     return nullptr;
+}
+
+const FROPComboLink* UROPGA_ComboAttackBase::GetReceivedFollowUpLink() const
+{
+    return bHasReceivedFollowUp ? FindFollowUpLinkTo(ReceivedFollowUp.NextAction) : nullptr;
 }
 
 void UROPGA_ComboAttackBase::TryCommitFollowUp(bool bFinal)
@@ -1085,6 +1099,7 @@ void UROPGA_ComboAttackBase::HandleServerEvent(const FGameplayTag& EventTag, con
     {
         ReceivedFollowUp = *FollowUpPayload;
         bHasReceivedFollowUp = true;
+        OnFollowUpReceived();
         return;
     }
 

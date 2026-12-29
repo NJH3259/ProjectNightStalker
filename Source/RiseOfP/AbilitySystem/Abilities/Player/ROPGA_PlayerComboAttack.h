@@ -78,6 +78,7 @@ private:
      */
     void ApplyFableGainOnHit(const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow);
 
+protected:
     /* 근접 타격 한 번으로 사라지는 버프 (State.Buff.ConsumeOnMeleeHit) 를 지운다. 타격 직후 서버에서 */
     virtual void ConsumeMeleeHitBuffs();
 
@@ -98,7 +99,7 @@ private:
     /* 키를 눌렀을 때의 처리 (바로 넘김 / 예약 / 무시) */
     void HandleInputPressed(const FGameplayTag& InputTag);
 
-    /* 누른 입력으로 넘길 연결 : 현재 동작에서 입력이 같고 적용 구간이 차지 구간이 아닌 연결. 없으면 nullptr */
+    /* 누른 입력으로 넘길 연결 : 현재 동작에서 입력이 같고 적용 구간이 키 상태를 보는 구간(차지, 리전암 누르고 있기)이 아닌 연결. 없으면 nullptr */
     const FROPComboLink* FindPressLink(const FGameplayTag& InputTag) const;
 
     /* 차지 연결 : 현재 동작에서 적용 구간이 차지 구간인 연결. 없으면 nullptr */
@@ -142,6 +143,10 @@ protected:
     /* 페이블 충전 GE (Instant, Fable AddBase, SetByCaller Data.Fable.Gain). 비워 두면 충전하지 않는다 */
     UPROPERTY(EditDefaultsOnly, Category = "Combo|Fable")
     TSubclassOf<UGameplayEffect> FableGainEffectClass;
+
+protected:
+    /* 이 입력 키가 지금 눌려 있는지 (조작 중인 머신에서만 의미가 있다) */
+    bool IsInputHeld(const FGameplayTag& InputTag) const { return HeldInputTags.HasTagExact(InputTag); }
 
 private:
     /* 예약 구간에서 기억해 둔 입력. 그 연결의 적용 구간이 열리면 이 입력으로 넘긴다 */

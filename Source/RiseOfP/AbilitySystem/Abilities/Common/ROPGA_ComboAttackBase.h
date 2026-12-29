@@ -170,9 +170,21 @@ protected:
     /* 서버 : 서버 조건 연결의 조건이 지금 충족됐는지. 기본 true */
     virtual bool CheckServerLinkCondition(const FROPComboLink& Link) const { return true; }
 
+    /* 조작 중인 클라이언트 : 현재 동작에 대해 서버가 알려 온 몽타주 끝 연결. 아직 오지 않았으면 nullptr */
+    const FROPComboLink* GetReceivedFollowUpLink() const;
+
+    /* 조작 중인 클라이언트 : 현재 동작에 대한 서버의 결정을 받은 직후 호출된다 */
+    virtual void OnFollowUpReceived() {}
+
     /* 서버 : 몽타주 끝 연결을 확정해 본다 (이미 확정했으면 아무것도 하지 않는다).
        bFinal = false : 조건이 이미 충족된 경우만 확정 (아직 모르면 그대로 둔다) / true : 몽타주 끝. 통과하는 첫 연결로 반드시 정한다 */
     void TryCommitFollowUp(bool bFinal);
+
+    /* 현재 동작의 입력 구간을 노티파이 없이 연다. 서버에서 열리기를 기다리던 넘김 요청이 있으면 바로 넘어간다 */
+    void OpenInputWindow(const FGameplayTag& WindowTag);
+
+    /* 현재 동작에 몽타주 끝 연결(콤보 표, ApplyWindowTag = InputWindow.Apply.MontageEnd)이 있으면 그 동작으로 넘어간다. 넘어갔으면 true */
+    bool TryPlayFollowUp();
 
     /* 이 타격의 스태미나 소모량 (양수) = (SkillHitRow의 고정값 + 무기 기준 소모량 x SkillHitRow의 배율) x (1 - 공격 스태미나 감소율) */
     virtual float ResolveStaminaCost(int32 HitIndex, const FROPSkillHitRow* SkillHitRow) const;
@@ -186,6 +198,9 @@ protected:
 
     /* ApplyHitDamage에서 대상에게 데미지를 적용한 직후 (서버). 자식이 타격 결과로 할 일을 넣는다 (플레이어 : 페이블 충전) */
     virtual void OnHitDamageApplied(const FROPHitResult& HitResult, const FROPSkillHitRow* SkillHitRow) {}
+
+    /* 투사체가 노릴 대상 (서버). 없으면 투사체가 가장 가까운 상대를 고른다 */
+    virtual AActor* GetProjectileTarget() const { return nullptr; }
 
 public:
     /* 확정 : 만든 데미지 스펙을 대상에 적용 (서버)
@@ -253,9 +268,6 @@ private:
     /* 몽타주 블렌드 아웃 시작 (끝까지 재생됐을 때만) : 몽타주 끝 연결이 있으면 여기서 넘어간다 */
     UFUNCTION()
     void OnComboMontageBlendOut();
-
-    /* 현재 동작에 몽타주 끝 연결(콤보 표, ApplyWindowTag = InputWindow.Apply.MontageEnd)이 있으면 그 동작으로 넘어간다. 넘어갔으면 true */
-    bool TryPlayFollowUp();
 
     /* 결정 시점 구간(InputWindow.Apply.FollowUpCheck)이 열렸다 : 조건이 충족돼 있지 않으면 몽타주 끝을 기다리지 않고 바로 넘어간다.
        이 구간을 놓지 않은 몽타주는 몽타주 끝에서 갈린다 */
