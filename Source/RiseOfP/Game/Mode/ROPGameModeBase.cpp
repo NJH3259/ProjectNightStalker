@@ -12,8 +12,7 @@
 #include <GlobalDefines/ROPLogDefines.h>
 #include <GlobalDefines/ROPGameplayTags.h>
 #include <Player/Currency/ROPCurrencyManagerComponent.h>
-
-#include "Item/Components/ROPInventoryManagerComponent.h"
+#include <Item/Components/ROPInventoryManagerComponent.h>
 
 AROPGameModeBase::AROPGameModeBase()
 {
@@ -23,9 +22,9 @@ AROPGameModeBase::AROPGameModeBase()
     DefaultPawnClass = AROPPlayerCharacter::StaticClass();
     HUDClass = AROPHUD::StaticClass();
 
-    bUseSeamlessTravel = true;
-
     PlayerSaveComponent = CreateDefaultSubobject<UROPPlayerSaveComponent>(TEXT("PlayerSaveComponent"));
+
+    bUseSeamlessTravel = true;
 }
 
 void AROPGameModeBase::GrantErgoToAllPlayers(int32 Amount)

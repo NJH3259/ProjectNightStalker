@@ -7,6 +7,7 @@
 #include <TimerManager.h>
 #include <Game/PlayerData/ROPPlayerDataSubsystem.h>
 #include <Game/PlayerData/ROPPlayerSaveConverter.h>
+#include <Game/Session/ROPEOSIdToken.h>
 #include <Item/Components/ROPInventoryManagerComponent.h>
 #include <Player/Currency/ROPCurrencyManagerComponent.h>
 #include <Player/State/ROPPlayerState.h>
@@ -19,6 +20,39 @@ UROPPlayerSaveComponent::UROPPlayerSaveComponent()
 
 #pragma region[Member Functions]
 void UROPPlayerSaveComponent::LoadBeforeLogin(const FString& Options, TFunction<void()> OnReady)
+{
+    if (!FROPEOSIdToken::CanVerify())
+    {
+        LoadPlayerData(Options, MoveTemp(OnReady));
+        return;
+    }
+
+    FROPEOSIdToken::VerifyLoginOptions(GetWorld(), Options,
+        [WeakThis = TWeakObjectPtr<UROPPlayerSaveComponent>(this), Options, OnReady = MoveTemp(OnReady)](const FString& AccountId)
+    {
+        /* 확인하는 사이 맵이 바뀌었어도 접속 응답은 해야 한다 */
+        if (!WeakThis.IsValid())
+        {
+            OnReady();
+            return;
+        }
+
+        /* 접속을 허락한 뒤 시작 인벤토리를 구성할 때(SetupNewPlayer)도 필요하므로 보관한다 */
+        const FString Token = FROPEOSIdToken::GetToken(Options);
+        if (AccountId.IsEmpty())
+        {
+            WeakThis->VerifiedAccounts.Remove(Token);
+        }
+        else
+        {
+            WeakThis->VerifiedAccounts.Add(Token, AccountId);
+        }
+
+        WeakThis->LoadPlayerData(Options, OnReady);
+    });
+}
+
+void UROPPlayerSaveComponent::LoadPlayerData(const FString& Options, TFunction<void()> OnReady)
 {
     UROPPlayerDataSubsystem* PlayerDataSubsystem = UROPPlayerDataSubsystem::Get(this);
     const FString SavePlayerId = MakeSavePlayerId(Options);
@@ -49,7 +83,7 @@ void UROPPlayerSaveComponent::SetupNewPlayer(AROPPlayerState* PlayerState, const
     const FString SavePlayerId = MakeSavePlayerId(Options);
     const bool bUseSave = PlayerDataSubsystem && PlayerDataSubsystem->IsAvailable() && !SavePlayerId.IsEmpty();
 
-    /* 저장소를 쓰지 않는 서버(PIE 등)와 이름 없이 접속한 플레이어는 항상 초기 아이템 */
+    /* 저장소를 쓰지 않는 서버(PIE 등)와 저장 ID가 없는 플레이어(EOS 계정 확인 실패 등)는 항상 초기 아이템 */
     FROPPlayerSaveData SaveData;
     const EROPPlayerDataLoadResult Result = bUseSave
         ? PlayerDataSubsystem->TakePreparedLogin(SavePlayerId, SaveData) : EROPPlayerDataLoadResult::Failed;
@@ -171,8 +205,13 @@ void UROPPlayerSaveComponent::SaveAllPlayers(const TCHAR* Reason)
     }
 }
 
-FString UROPPlayerSaveComponent::MakeSavePlayerId(const FString& Options)
+FString UROPPlayerSaveComponent::MakeSavePlayerId(const FString& Options) const
 {
+    if (FROPEOSIdToken::CanVerify())
+    {
+        return VerifiedAccounts.FindRef(FROPEOSIdToken::GetToken(Options));
+    }
+
     const FString PlayerName = UGameplayStatics::ParseOption(Options, TEXT("PlayerCustomName")).TrimStartAndEnd();
     return PlayerName.IsEmpty() ? FString() : TEXT("temp_") + PlayerName;
 }

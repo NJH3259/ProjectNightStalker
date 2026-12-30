@@ -39,9 +39,11 @@ protected:
      */
     static bool IsSwappedOutPlayerController(const APlayerController* PC) { return PC && PC->PendingSwapConnection; }
 
+protected:
     /* 플레이어 데이터를 불러오고 저장하는 컴포넌트 */
     UROPPlayerSaveComponent* GetPlayerSaveComponent() const { return PlayerSaveComponent; }
 
+protected:
     virtual void Logout(AController* Exiting) override;
 
 private:

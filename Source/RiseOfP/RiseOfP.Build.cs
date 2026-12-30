@@ -38,6 +38,8 @@ public class RiseOfP : ModuleRules
         {
             "CableComponent",
             "CinematicCamera",
+            "EOSSDK",
+            "EOSShared",
             "GameplayTasks",
             "HTTP",
             "Json",
@@ -45,6 +47,7 @@ public class RiseOfP : ModuleRules
             "Niagara",
             "NiagaraCore",
             "OnlineSubsystem",
+            "OnlineSubsystemEOS",
             "OnlineSubsystemUtils"
         });
 

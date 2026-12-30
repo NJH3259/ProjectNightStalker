@@ -32,7 +32,7 @@ public:
     /* 로비 : 플레이 중 인벤토리나 재화가 바뀌면 잠시 뒤 저장한다 (맵 안에서는 떠날 때만 저장) */
     void SetSaveOnChange(bool bEnable) { bSaveOnChange = bEnable; }
 
-    /* 접속 허락 전 : 접속 옵션의 플레이어 데이터를 불러온다. 결과와 상관없이 끝나면 OnReady를 부른다 */
+    /* 접속 허락 전 : EOS 계정을 확인하고 플레이어 데이터를 불러온다. 결과와 상관없이 끝나면 OnReady를 부른다 */
     void LoadBeforeLogin(const FString& Options, TFunction<void()> OnReady);
 
     /* 접속한 플레이어의 시작 인벤토리 구성 (캐릭터가 생기기 전) */
@@ -48,9 +48,13 @@ public:
     void SaveAllPlayers(const TCHAR* Reason);
 
 private:
+    /* 접속 옵션의 플레이어 데이터를 불러온다. 끝나면 OnReady를 부른다 */
+    void LoadPlayerData(const FString& Options, TFunction<void()> OnReady);
+
     /* 접속 옵션에서 저장소의 플레이어 ID를 만든다. 없으면 빈 문자열 (저장하지 않는 플레이어)
-     * 임시 : 메인 메뉴가 보내는 닉네임을 쓴다. 본인 확인이 안 되므로 EOS 계정 ID로 바꿔야 한다 */
-    static FString MakeSavePlayerId(const FString& Options);
+     *  - EOS 서버        : LoadBeforeLogin에서 확인된 계정 ID. 확인되지 않았으면 빈 문자열
+     *  - EOS 없는 개발 서버 : temp_닉네임 (본인 확인이 안 되므로 시험용) */
+    FString MakeSavePlayerId(const FString& Options) const;
 
     /* 같은 ID로 접속해 있는 다른 PlayerState. 없으면 nullptr */
     AROPPlayerState* FindConnectedPlayer(const FString& SavePlayerId, const AROPPlayerState* Excluding) const;
@@ -67,6 +71,9 @@ private:
 
 private:
     bool bSaveOnChange = false;
+
+    /* 접속을 허락하기 전에 확인한 계정. EOS 토큰 -> 계정 ID (토큰으로 찾으므로 접속 옵션의 다른 값을 바꿔도 남의 계정이 될 수 없다) */
+    TMap<FString, FString> VerifiedAccounts;
 
     /* 바뀐 뒤 아직 저장하지 않은 플레이어 */
     TSet<TWeakObjectPtr<AROPPlayerState>> ChangedPlayers;
