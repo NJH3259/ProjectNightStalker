@@ -1,0 +1,6 @@
+# ignore all the other files
+/*
+
+#only commit specific file
+!.gitignore
+!/Source/
