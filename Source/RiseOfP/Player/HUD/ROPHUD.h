@@ -220,6 +220,9 @@ public:
 private:
     /* ESC 메뉴 버튼을 골랐을 때 (WindowName = 원작 버튼의 WidgetName) → 그 창을 연다 */
     void OnGameMenuWindowRequested(FName WindowName);
+    
+    /* 인벤토리 메뉴에서 "사용"을 골랐을 때 → 메뉴를 모두 닫고 아이템을 쓴다 */
+    void OnInventoryUseItemRequested(const FGuid& EntryId);
 #pragma endregion
 
 #pragma region [Window]

@@ -62,6 +62,8 @@
 #include <Engine/LevelStreamingDynamic.h>
 #include <UnrealClient.h>
 
+#include "AbilitySystem/Component/ROPAbilitySystemComponent.h"
+
 AROPHUD::AROPHUD()
 {
     /* 전원 기절 카운트다운 중에만 켠다 */
@@ -591,6 +593,7 @@ void AROPHUD::CreateViewModels()
     }
 
     InventoryViewModel->SetLayout(InventoryLayoutData);
+    InventoryViewModel->OnUseItemRequested.AddUObject(this, &ThisClass::OnInventoryUseItemRequested);
     Register(UROPViewModelInventory::StaticClass(), InventoryViewModelName, InventoryViewModel);
     
     /* 퀵슬롯 벨트 (인벤토리 ViewModel의 아이템을 같이 쓴다. PlayerState 연결은 인벤토리 ViewModel을 따라간다) */
@@ -960,6 +963,31 @@ bool AROPHUD::IsGameMenuOpen() const
 void AROPHUD::OnGameMenuWindowRequested(FName WindowName)
 {
     OpenWindow(WindowName);
+}
+
+void AROPHUD::OnInventoryUseItemRequested(const FGuid& EntryId)
+{
+    /* 위에 떠 있는 인벤토리 창도 함께 닫힌다 */
+    CloseGameMenu();
+
+    UROPAbilitySystemComponent* ASC = Cast<UROPAbilitySystemComponent>(BoundASC.Get());
+    if (!ASC)
+    {
+        return;
+    }
+
+    /* TargetData는 핸들이 소유한다 (핸들이 사라질 때 해제) */
+    FROPGameplayAbilityTargetData_ItemUse* ItemUseData = new FROPGameplayAbilityTargetData_ItemUse();
+    ItemUseData->EntryId = EntryId;
+
+    FGameplayAbilityTargetDataHandle TargetData;
+    TargetData.Add(ItemUseData);
+
+    /* 단축키와 같은 어빌리티. 공격·피격 중처럼 쓸 수 없으면 발동하지 않고 소모도 없다 */
+    if (!ASC->TryActivateAbilityWithTargetData(ROPGameplayTags::Input_Ability_QuickSlot_Use, TargetData))
+    {
+        ROP_LOG(LogROPGame, Log, TEXT("Inventory use item : ability not activated [%s]"), *EntryId.ToString());
+    }
 }
 #pragma endregion
 

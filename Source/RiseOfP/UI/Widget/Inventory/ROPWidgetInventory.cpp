@@ -714,8 +714,11 @@ void UROPWidgetInventory::HandleItemMenuConfirmed(int32 Index)
     switch (ItemMenuActions[Index])
     {
     case EROPInventoryMenuAction::Use:
-        /* TODO: 연결 구현 */
-        UE_LOG(LogROPGame, Log, TEXT("Inventory menu : Use"));
+        /* 이 안에서 인벤토리 창이 닫힌다 */
+        if (InventoryViewModel)
+        {
+            InventoryViewModel->RequestUse();
+        }
         break;
     case EROPInventoryMenuAction::MoveToEquipment:
         MoveToEquipment();

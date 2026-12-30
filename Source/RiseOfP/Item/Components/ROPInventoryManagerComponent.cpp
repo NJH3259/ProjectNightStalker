@@ -465,17 +465,20 @@ bool UROPInventoryManagerComponent::SwitchToNextSlot(const FGameplayTag& GroupTa
 
 bool UROPInventoryManagerComponent::UseItem(const FGuid& EntryId, int32 Quantity)
 {
-    /* 퀵슬롯 루트 아래 슬롯에 장착되고 수량이 충분한 항목인지 (선택 / 활성 여부는 보지 않는다).
-       장착하지 않은 항목은 EquippedSlotTag가 빈 태그라 MatchesTag가 false */
+    /* 가지고 있고 수량이 충분한 항목인지 (인벤토리 메뉴에서도 쓰므로 장착 여부는 보지 않는다) */
     const FROPInventoryEntry* Entry = FindEntry(EntryId);
-    if (!HasAuthority() || !Entry || Quantity <= 0 || Entry->Quantity < Quantity
-        || !Entry->EquippedSlotTag.MatchesTag(QuickSlotRootTag))
+    if (!HasAuthority() || !Entry || Quantity <= 0 || Entry->Quantity < Quantity)
     {
         return false;
     }
 
+    /* 사용 아이템만. 장착 여부를 보지 않으므로 무기 등이 소모되지 않게 막는다 */
     const UROPItemData* ItemData = LoadItemData(Entry->ItemId);
-    
+    if (!ItemData || !ItemData->GetItemProperty<FROPItemProperty_SlotItem>())
+    {
+        return false;
+    }
+
     /* 사용 순간 효과 (회복 등) */
     ItemEffectApplier.ApplyInstant(GetOwnerAbilitySystemComponent(), ItemData, EROPItemPropertyTrigger::OnUse);
 
@@ -483,13 +486,13 @@ bool UROPInventoryManagerComponent::UseItem(const FGuid& EntryId, int32 Quantity
     {
         return true;
     }
-    
-    /* 수량 감소. 0이 되면 장착 해제 후 항목 제거 (Entry는 이 뒤로 무효일 수 있으므로 묶음을 먼저 꺼낸다) */
+
+    /* 수량 감소 (Entry는 이 뒤로 무효일 수 있으므로 묶음을 먼저 꺼낸다. 장착하지 않았으면 빈 태그) */
     const FGameplayTag GroupTag = GetSlotGroupTag(Entry->EquippedSlotTag);
     RemoveItem(EntryId, Quantity);
 
-    /* 6 : 활성 슬롯이 비었으면 묶음 안 다음 아이템으로. 다음이 없으면 빈 슬롯 그대로 (5) */
-    if (!GetActiveEntry(GroupTag))
+    /* 장착한 아이템을 써서 활성 슬롯이 비었으면 묶음 안 다음 아이템으로. 다음이 없으면 빈 슬롯 그대로 */
+    if (GroupTag.IsValid() && !GetActiveEntry(GroupTag))
     {
         SwitchToNextSlot(GroupTag);
     }

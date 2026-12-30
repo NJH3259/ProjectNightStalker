@@ -118,7 +118,7 @@ public:
     /* 묶음 안에서 아이템이 장착된 다음 슬롯으로 변경 (무기 전환 Ability 등). 순서는 EquipmentSlots에 적힌 순서 */
     bool SwitchToNextSlot(const FGameplayTag& GroupTag);
     
-    /* 사용 아이템 처리 함수 -> 현재 선택된 슬롯에 아이템 장착 여부를 검증하고 OnUse 시 효과 적용 및 아이템 수량 감소 */
+    /* 사용 아이템 처리 : 보유 수량을 확인하고 OnUse 효과 적용 + 수량 감소 (퀵슬롯에 없는 아이템도 된다) */
     bool UseItem(const FGuid& EntryId, int32 Quantity = 1);
     
     /* 그라인더와 같은 Hold 방식의 아이템 사용 시작과 종료) */

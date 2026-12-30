@@ -46,6 +46,10 @@ public:
         FGameplayTag InputTag,
         ETriggerEvent InputTrigger
     );
+    
+    /* 입력 없이(UI 등) 이 입력 태그의 어빌리티를 발동한다. 발동 요청에 실을 값은 부르는 쪽이 정한다.
+     * SetActivateWithInputEvent를 켠 어빌리티만 된다. 발동했으면 true */
+    bool TryActivateAbilityWithTargetData(const FGameplayTag& InputTag, const FGameplayAbilityTargetDataHandle& TargetData);
 
 #pragma region[Ability Client Event]
 public:
