@@ -73,6 +73,34 @@ void AROPGameModeBase::GrantItemsToAllPlayers(const TArray<FROPDropItem>& Items)
 
 void AROPGameModeBase::PreLoginAsync(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, const FOnPreLoginCompleteDelegate& OnComplete)
 {
+    PlayerSaveComponent->VerifyAccount(Options, [WeakThis = TWeakObjectPtr<AROPGameModeBase>(this), Options, Address, UniqueId, OnComplete]()
+    {
+        auto Finish = [WeakThis, Options, Address, UniqueId, OnComplete]()
+        {
+            if (AROPGameModeBase* GameMode = WeakThis.Get())
+            {
+                GameMode->FinishPreLogin(Options, Address, UniqueId, OnComplete);
+            }
+            else
+            {
+                OnComplete.ExecuteIfBound(TEXT("Server is changing the map."));
+            }
+        };
+
+        /* 어차피 받지 않을 접속(출발 중, 필드) 때문에 플레이 중인 접속을 내보내지 않는다 */
+        if (WeakThis.IsValid() && WeakThis->IsAcceptingNewPlayers())
+        {
+            WeakThis->PlayerSaveComponent->KickPreviousConnection(Options, Finish);
+        }
+        else
+        {
+            Finish();
+        }
+    });
+}
+
+void AROPGameModeBase::FinishPreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, const FOnPreLoginCompleteDelegate& OnComplete)
+{
     /* 인원, 진행 단계 등 기존 접속 검사. 거절할 플레이어의 데이터는 불러오지 않는다 */
     FString ErrorMessage;
     PreLogin(Options, Address, UniqueId, ErrorMessage);

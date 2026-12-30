@@ -872,7 +872,7 @@ bool AROPHUD::IsLegionArmExchangeOpen() const
 #pragma endregion
 
 #pragma region [Confirm Popup]
-bool AROPHUD::OpenConfirmPopup(const FText& Title, const FText& Message)
+bool AROPHUD::OpenConfirmPopup(const FText& Title, const FText& Message, EROPPopupButtons Buttons)
 {
     if (!ConfirmPopupViewModel || !GetOwningPlayerController())
     {
@@ -892,7 +892,7 @@ bool AROPHUD::OpenConfirmPopup(const FText& Title, const FText& Message)
     /* 아래 화면(예 : 이동 화면)은 팝업이 떠 있는 동안 입력을 멈춘다 */
     PushUIScreen(ConfirmPopupViewModel);
 
-    ConfirmPopupViewModel->OpenPopup(Title, Message);
+    ConfirmPopupViewModel->OpenPopup(Title, Message, Buttons);
     return true;
 }
 
@@ -909,6 +909,20 @@ void AROPHUD::CloseConfirmPopup()
 bool AROPHUD::IsConfirmPopupOpen() const
 {
     return ConfirmPopupViewModel && ConfirmPopupViewModel->GetIsOpen();
+}
+
+void AROPHUD::ShowSaveDisabledPopup(const AROPPlayerState* PlayerState)
+{
+    if (!PlayerState || !PlayerState->ShouldNotifySaveDisabled())
+    {
+        return;
+    }
+
+    if (OpenConfirmPopup(SaveDisabledPopupTitle, SaveDisabledPopupMessage, EROPPopupButtons::ConfirmOnly))
+    {
+        ConfirmPopupViewModel->OnConfirmed.AddUObject(this, &ThisClass::CloseConfirmPopup);
+        ConfirmPopupViewModel->OnCanceled.AddUObject(this, &ThisClass::CloseConfirmPopup);
+    }
 }
 #pragma endregion
 
@@ -1377,6 +1391,8 @@ void AROPHUD::OnPlayerStateChanged(APlayerState* PrevState, APlayerState* Curren
 
     /* 자기 PlayerState가 정해지면 파티원 목록에서 자기를 빼야 하므로 다시 채운다 */
     RefreshPartyMembers();
+
+    ShowSaveDisabledPopup(Cast<AROPPlayerState>(CurrentState));
 
     if (BoundASC.Get() == ASC)
     {

@@ -1,8 +1,12 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 #include "ROPPlayerSaveComponent.h"
+#include <Containers/Ticker.h>
 #include <Engine/World.h>
+#include <GameFramework/GameModeBase.h>
+#include <GameFramework/GameSession.h>
 #include <GameFramework/GameStateBase.h>
+#include <GameFramework/PlayerController.h>
 #include <Kismet/GameplayStatics.h>
 #include <TimerManager.h>
 #include <Game/PlayerData/ROPPlayerDataSubsystem.h>
@@ -19,11 +23,11 @@ UROPPlayerSaveComponent::UROPPlayerSaveComponent()
 }
 
 #pragma region[Member Functions]
-void UROPPlayerSaveComponent::LoadBeforeLogin(const FString& Options, TFunction<void()> OnReady)
+void UROPPlayerSaveComponent::VerifyAccount(const FString& Options, TFunction<void()> OnReady)
 {
     if (!FROPEOSIdToken::CanVerify())
     {
-        LoadPlayerData(Options, MoveTemp(OnReady));
+        OnReady();
         return;
     }
 
@@ -48,11 +52,56 @@ void UROPPlayerSaveComponent::LoadBeforeLogin(const FString& Options, TFunction<
             WeakThis->VerifiedAccounts.Add(Token, AccountId);
         }
 
-        WeakThis->LoadPlayerData(Options, OnReady);
+        OnReady();
     });
 }
 
-void UROPPlayerSaveComponent::LoadPlayerData(const FString& Options, TFunction<void()> OnReady)
+void UROPPlayerSaveComponent::KickPreviousConnection(const FString& Options, TFunction<void()> OnReady)
+{
+    /* 엔진은 마지막 데이터가 전달될 때까지 접속을 조금 더 유지한다. 응답 없는 접속이면 이 시간까지 걸린다 */
+    constexpr double MaxWaitSeconds = 5.0;
+    constexpr float CheckInterval = 0.1f;
+
+    /* 닉네임은 본인 확인이 안 되므로, 계정을 확인한 서버에서만 내보낸다 */
+    const FString SavePlayerId = MakeSavePlayerId(Options);
+    AROPPlayerState* PreviousPlayer = FROPEOSIdToken::CanVerify() ? FindConnectedPlayer(SavePlayerId, nullptr) : nullptr;
+    if (!PreviousPlayer)
+    {
+        OnReady();
+        return;
+    }
+
+    KickForNewConnection(PreviousPlayer);
+
+    /* 내보낸 접속은 바로 사라지지 않는다. 남아 있으면 인원에 포함되므로 정리될 때까지 기다린다 (맵이 바뀌어도 응답하도록 월드 타이머 대신 쓴다) */
+    const double EndTime = FPlatformTime::Seconds() + MaxWaitSeconds;
+    FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
+        [WeakThis = TWeakObjectPtr<UROPPlayerSaveComponent>(this), SavePlayerId, EndTime, OnReady = MoveTemp(OnReady)](float)
+    {
+        if (WeakThis.IsValid() && FPlatformTime::Seconds() < EndTime && WeakThis->FindConnectedPlayer(SavePlayerId, nullptr))
+        {
+            return true;
+        }
+
+        OnReady();
+        return false;
+    }), CheckInterval);
+}
+
+void UROPPlayerSaveComponent::KickForNewConnection(AROPPlayerState* PreviousPlayer)
+{
+    const AGameModeBase* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode() : nullptr;
+    APlayerController* PreviousController = PreviousPlayer->GetPlayerController();
+    if (!GameMode || !GameMode->GameSession || !PreviousController)
+    {
+        return;
+    }
+
+    UE_LOG(LogROPGame, Log, TEXT("[PlayerData] Same account connected again, removing the previous connection : %s"), *PreviousPlayer->GetPlayerName());
+    GameMode->GameSession->KickPlayer(PreviousController, NSLOCTEXT("ROPPlayerSave", "SameAccount", "같은 계정으로 다시 접속하여\n이전 접속이 종료되었습니다."));
+}
+
+void UROPPlayerSaveComponent::LoadBeforeLogin(const FString& Options, TFunction<void()> OnReady)
 {
     UROPPlayerDataSubsystem* PlayerDataSubsystem = UROPPlayerDataSubsystem::Get(this);
     const FString SavePlayerId = MakeSavePlayerId(Options);
@@ -121,6 +170,12 @@ void UROPPlayerSaveComponent::SetupNewPlayer(AROPPlayerState* PlayerState, const
         {
             UE_LOG(LogROPGame, Warning, TEXT("[PlayerData] Saving moved to the new connection : PlayerId[%s]"), *SavePlayerId);
             PreviousPlayer->SetSavePlayerId(FString());
+
+            /* 거의 동시에 두 번 접속해서 서로를 미리 찾지 못한 경우 */
+            if (FROPEOSIdToken::CanVerify())
+            {
+                KickForNewConnection(PreviousPlayer);
+            }
         }
 
         PlayerState->SetSavePlayerId(SavePlayerId);
@@ -129,6 +184,9 @@ void UROPPlayerSaveComponent::SetupNewPlayer(AROPPlayerState* PlayerState, const
     {
         UE_LOG(LogROPGame, Error, TEXT("[PlayerData] Playing without saving (load failed) : PlayerId[%s]"), *SavePlayerId);
     }
+
+    /* 저장소를 쓰는 서버인데 저장할 수 없는 플레이어(불러오기 실패, 계정 확인 실패)는 본인에게 알린다 */
+    PlayerState->SetNotifySaveDisabled(!bCanSave && PlayerDataSubsystem && PlayerDataSubsystem->IsAvailable());
 
     UE_LOG(LogROPGame, Log, TEXT("[PlayerData] New player : %s, Result[%s], Save[%d]"), *PlayerState->GetPlayerName(),
         Result == EROPPlayerDataLoadResult::Loaded ? TEXT("Loaded") : Result == EROPPlayerDataLoadResult::NewPlayer ? TEXT("NewPlayer") : TEXT("StartingItems"),
@@ -154,6 +212,7 @@ void UROPPlayerSaveComponent::SetupTravelPlayer(AROPPlayerState* PlayerState)
         /* 접속할 때 항상 구성하므로 정상이면 오지 않는다. 원인을 모르는 채 초기 아이템으로 덮어쓰지 않게 저장도 막는다 */
         UE_LOG(LogROPGame, Error, TEXT("[PlayerData] No inventory carried over by travel : %s, SavePlayerId[%s] -> starting items, saving disabled"),
             *PlayerState->GetPlayerName(), *PlayerState->GetSavePlayerId());
+        PlayerState->SetNotifySaveDisabled(!PlayerState->GetSavePlayerId().IsEmpty());
         PlayerState->SetSavePlayerId(FString());
         InventoryManagerComponent->SetupStartingItems();
     }

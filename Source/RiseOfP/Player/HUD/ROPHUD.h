@@ -188,12 +188,18 @@ public:
      *  (GetConfirmPopupViewModel()->OnConfirmed / OnCanceled. 이 함수가 true를 돌려준 뒤에 연결한다)
      * 팝업을 보여 줄 위젯이 없으면 false.
      */
-    bool OpenConfirmPopup(const FText& Title, const FText& Message);
+    bool OpenConfirmPopup(const FText& Title, const FText& Message, EROPPopupButtons Buttons = EROPPopupButtons::ConfirmCancel);
 
     /* 확인 팝업을 닫는다. 아래 화면이 다시 입력을 받는다. 떠 있지 않으면 아무것도 하지 않는다 */
     void CloseConfirmPopup();
 
     bool IsConfirmPopupOpen() const;
+
+private:
+    /* 이번 플레이가 저장되지 않는 플레이어면 안내를 띄운다 (접속 직후 한 번, 확인만 있는 팝업) */
+    void ShowSaveDisabledPopup(const AROPPlayerState* PlayerState);
+
+public:
 
     UROPViewModelConfirmPopup* GetConfirmPopupViewModel() const { return ConfirmPopupViewModel; }
 #pragma endregion
@@ -759,6 +765,13 @@ protected:
     /* 설정 창 "타이틀 화면"으로 나갈 맵 */
     UPROPERTY(EditDefaultsOnly, Category = "UI|Setting")
     TSoftObjectPtr<UWorld> TitleMap;
+
+    /* 이번 플레이가 저장되지 않을 때 접속 직후 띄우는 안내 제목 / 문구 */
+    UPROPERTY(EditDefaultsOnly, Category = "UI|Save")
+    FText SaveDisabledPopupTitle;
+
+    UPROPERTY(EditDefaultsOnly, Category = "UI|Save", meta = (MultiLine = "true"))
+    FText SaveDisabledPopupMessage;
 
     /* "타이틀 화면" 확인 팝업 제목 / 문구 */
     UPROPERTY(EditDefaultsOnly, Category = "UI|Setting")

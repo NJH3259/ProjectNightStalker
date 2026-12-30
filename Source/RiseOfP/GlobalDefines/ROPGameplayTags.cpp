@@ -216,6 +216,11 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Data_Legion_Gain, "Data.Legion.Gain");
     UE_DEFINE_GAMEPLAY_TAG(Data_Currency, "Data.Currency");
     UE_DEFINE_GAMEPLAY_TAG(Data_Currency_Amount, "Data.Currency.Amount");
+    UE_DEFINE_GAMEPLAY_TAG(Data_Growth, "Data.Growth");
+    UE_DEFINE_GAMEPLAY_TAG(Data_Growth_MaxHealth, "Data.Growth.MaxHealth");
+    UE_DEFINE_GAMEPLAY_TAG(Data_Growth_MaxStamina, "Data.Growth.MaxStamina");
+    UE_DEFINE_GAMEPLAY_TAG(Data_Growth_MaxLegionGauge, "Data.Growth.MaxLegionGauge");
+    UE_DEFINE_GAMEPLAY_TAG(Data_Growth_Defense, "Data.Growth.Defense");
 #pragma endregion
 
 #pragma region [Event]
@@ -339,6 +344,17 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Currency_Ergo, "Currency.Ergo");
 #pragma endregion 
 
+#pragma region [Growth]
+    UE_DEFINE_GAMEPLAY_TAG(Growth, "Growth");
+    UE_DEFINE_GAMEPLAY_TAG(Growth_Stat, "Growth.Stat");
+    UE_DEFINE_GAMEPLAY_TAG(Growth_Stat_Vitality, "Growth.Stat.Vitality");
+    UE_DEFINE_GAMEPLAY_TAG(Growth_Stat_Vigor, "Growth.Stat.Vigor");
+    UE_DEFINE_GAMEPLAY_TAG(Growth_Stat_Capacity, "Growth.Stat.Capacity");
+    UE_DEFINE_GAMEPLAY_TAG(Growth_Stat_Motivity, "Growth.Stat.Motivity");
+    UE_DEFINE_GAMEPLAY_TAG(Growth_Stat_Technique, "Growth.Stat.Technique");
+    UE_DEFINE_GAMEPLAY_TAG(Growth_Stat_Advance, "Growth.Stat.Advance");
+#pragma endregion
+    
     // 데미지 판정에 사용할 태그
 #pragma region [Damage]
     UE_DEFINE_GAMEPLAY_TAG(Damage, "Damage");

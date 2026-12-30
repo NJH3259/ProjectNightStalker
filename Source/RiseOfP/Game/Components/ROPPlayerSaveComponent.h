@@ -32,7 +32,14 @@ public:
     /* 로비 : 플레이 중 인벤토리나 재화가 바뀌면 잠시 뒤 저장한다 (맵 안에서는 떠날 때만 저장) */
     void SetSaveOnChange(bool bEnable) { bSaveOnChange = bEnable; }
 
-    /* 접속 허락 전 : EOS 계정을 확인하고 플레이어 데이터를 불러온다. 결과와 상관없이 끝나면 OnReady를 부른다 */
+    /*
+     * 접속 허락 전에 게임모드가 차례로 부른다. 셋 다 결과와 상관없이 끝나면 OnReady를 부른다
+     *  1. VerifyAccount          : EOS 계정 확인 (EOS 없는 서버는 바로 끝난다)
+     *  2. KickPreviousConnection : 같은 계정으로 남아 있는 접속(끊겼지만 아직 정리되지 않은 접속 등)을 저장하고 내보낸 뒤, 자리가 빌 때까지 기다린다
+     *  3. LoadBeforeLogin        : 플레이어 데이터를 불러온다
+     */
+    void VerifyAccount(const FString& Options, TFunction<void()> OnReady);
+    void KickPreviousConnection(const FString& Options, TFunction<void()> OnReady);
     void LoadBeforeLogin(const FString& Options, TFunction<void()> OnReady);
 
     /* 접속한 플레이어의 시작 인벤토리 구성 (캐릭터가 생기기 전) */
@@ -48,8 +55,8 @@ public:
     void SaveAllPlayers(const TCHAR* Reason);
 
 private:
-    /* 접속 옵션의 플레이어 데이터를 불러온다. 끝나면 OnReady를 부른다 */
-    void LoadPlayerData(const FString& Options, TFunction<void()> OnReady);
+    /* 같은 계정으로 다시 접속한 플레이어의 이전 접속을 내보낸다 */
+    void KickForNewConnection(AROPPlayerState* PreviousPlayer);
 
     /* 접속 옵션에서 저장소의 플레이어 ID를 만든다. 없으면 빈 문자열 (저장하지 않는 플레이어)
      *  - EOS 서버        : LoadBeforeLogin에서 확인된 계정 ID. 확인되지 않았으면 빈 문자열

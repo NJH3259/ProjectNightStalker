@@ -15,6 +15,7 @@
 #include <Net/UnrealNetwork.h>
 
 #include "Player/Currency/ROPCurrencyManagerComponent.h"
+#include "Player/Growth/ROPGrowthManagerComponent.h"
 
 AROPPlayerState::AROPPlayerState()
 {
@@ -34,6 +35,9 @@ AROPPlayerState::AROPPlayerState()
     
     /* 플레이어 재화 컴포넌트 생성 */
     CurrencyManagerComponent = CreateDefaultSubobject<UROPCurrencyManagerComponent>(TEXT("CurrencyManagerComponent"));
+    
+    /* 플레이어 강화 컴포넌트 생성 */
+    GrowthManagerComponent = CreateDefaultSubobject<UROPGrowthManagerComponent>(TEXT("GrowthManagerComponent"));
 
     //해당 Actor의 초당 리플리케이션 횟수
     //PlayerState의 기본 넷 업데이트 빈도는 1로 설정되어 있기때문에 
@@ -131,6 +135,11 @@ void AROPPlayerState::CopyProperties(APlayerState* PlayerState)
         if (NewPlayerState->InventoryManagerComponent)
         {
             NewPlayerState->InventoryManagerComponent->CopyFrom(InventoryManagerComponent);
+        }
+        
+        if (NewPlayerState->GrowthManagerComponent)
+        {
+            NewPlayerState->GrowthManagerComponent->CopyFrom(GrowthManagerComponent);
         }
     }
 
@@ -278,6 +287,12 @@ void AROPPlayerState::ApplyInitialAbilitySet()
 
     FGameplayEffectSpec* Spec = SpecHandle.Data.Get();
     AbilitySystemComponent->ApplyGameplayEffectSpecToSelf(*Spec);
+    
+    /* 기본 스탯 위에 강화 보너스를 더한다. 현재 체력·스태미나를 최대치로 채우는 GE(아래 InitialAbilitySet)보다 먼저여야 한다 */
+    if (GrowthManagerComponent)
+    {
+        GrowthManagerComponent->RefreshGrowthEffect();
+    }
 
     for (const FROPAbilityGrantInfo& AbilityGrantInfo : InitialAbilitySet->GrantAbilities)
     {
@@ -295,6 +310,7 @@ void AROPPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
     DOREPLIFETIME(AROPPlayerState, LifeState);
+    DOREPLIFETIME_CONDITION(AROPPlayerState, bNotifySaveDisabled, COND_OwnerOnly);
 }
 
 void AROPPlayerState::SetPlayerName(const FString& S)

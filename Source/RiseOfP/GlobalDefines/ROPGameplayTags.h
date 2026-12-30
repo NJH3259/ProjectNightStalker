@@ -307,6 +307,12 @@ namespace ROPGameplayTags
     /* 재화 아이템 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Currency);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Currency_Amount);
+    /* 강화 보너스 (강화 GE의 SetByCaller) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Growth);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Growth_MaxHealth);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Growth_MaxStamina);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Growth_MaxLegionGauge);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Growth_Defense);
 #pragma endregion
 
 #pragma region [Event]
@@ -467,6 +473,18 @@ namespace ROPGameplayTags
 #pragma region [Curreny]
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Currency);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Currency_Ergo);
+#pragma endregion
+    
+#pragma region [Growth]
+    /* 강화 스탯 (생명력, 지구력, 적재량, 동력, 기술, 진보) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Growth);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Growth_Stat);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Growth_Stat_Vitality);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Growth_Stat_Vigor);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Growth_Stat_Capacity);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Growth_Stat_Motivity);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Growth_Stat_Technique);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Growth_Stat_Advance);
 #pragma endregion
 
 #pragma region [Damage]

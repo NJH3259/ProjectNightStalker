@@ -103,10 +103,22 @@ void UROPPlayerDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
     Super::Initialize(Collection);
 
     ReadConnectionSettings();
+
+    if (IsAvailable())
+    {
+        constexpr float RetryCheckInterval = 0.5f;
+        RetryTickerHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
+        {
+            RetryDueRequests();
+            return true;
+        }), RetryCheckInterval);
+    }
 }
 
 void UROPPlayerDataSubsystem::Deinitialize()
 {
+    FTSTicker::RemoveTicker(RetryTickerHandle);
+
     /* 종료하면서 부른 저장이 끝날 때까지 기다린다 */
     FlushRequests();
 
@@ -131,13 +143,11 @@ void UROPPlayerDataSubsystem::LoadPlayerData(const FString& PlayerId, FROPOnPlay
         return;
     }
 
-    const FHttpRequestRef Request = CreateRequest(TEXT("GET"),
-        FString::Printf(TEXT("%s?select=ergo,inventory&player_id=eq.%s"), *TableUrl, *FGenericPlatformHttp::UrlEncode(PlayerId)));
-
-    Request->OnProcessRequestComplete().BindWeakLambda(this, [this, PlayerId, OnLoaded](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+    const TSharedRef<FQueuedRequest> Request = MakeShared<FQueuedRequest>();
+    Request->Verb = TEXT("GET");
+    Request->Url = FString::Printf(TEXT("%s?select=ergo,inventory&player_id=eq.%s"), *TableUrl, *FGenericPlatformHttp::UrlEncode(PlayerId));
+    Request->OnFinished = [PlayerId, OnLoaded](const FHttpResponsePtr& Response, bool bConnected)
     {
-        FinishRequest(PlayerId);
-
         FROPPlayerSaveData SaveData;
         EROPPlayerDataLoadResult Result = EROPPlayerDataLoadResult::Failed;
         if (CheckResponse(TEXT("Load"), PlayerId, Response, bConnected))
@@ -150,7 +160,7 @@ void UROPPlayerDataSubsystem::LoadPlayerData(const FString& PlayerId, FROPOnPlay
         }
 
         OnLoaded.ExecuteIfBound(Result, SaveData);
-    });
+    };
 
     EnqueueRequest(PlayerId, Request);
 }
@@ -174,18 +184,14 @@ void UROPPlayerDataSubsystem::SavePlayerData(const FString& PlayerId, const FROP
     FString Body;
     FJsonSerializer::Serialize(Row, TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Body));
 
-    const FHttpRequestRef Request = CreateRequest(TEXT("POST"), TableUrl + TEXT("?on_conflict=player_id"));
-    Request->SetHeader(TEXT("Content-Type"), TEXT("application/json; charset=utf-8"));
-    /* 같은 player_id가 있으면 덮어쓰고, 저장한 내용은 돌려받지 않는다 */
-    Request->SetHeader(TEXT("Prefer"), TEXT("resolution=merge-duplicates,return=minimal"));
-    Request->SetContentAsString(Body);
-
-    Request->OnProcessRequestComplete().BindWeakLambda(this, [this, PlayerId, OnSaved](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+    const TSharedRef<FQueuedRequest> Request = MakeShared<FQueuedRequest>();
+    Request->Verb = TEXT("POST");
+    Request->Url = TableUrl + TEXT("?on_conflict=player_id");
+    Request->Body = MoveTemp(Body);
+    Request->OnFinished = [PlayerId, OnSaved](const FHttpResponsePtr& Response, bool bConnected)
     {
-        FinishRequest(PlayerId);
-
         OnSaved.ExecuteIfBound(CheckResponse(TEXT("Save"), PlayerId, Response, bConnected));
-    });
+    };
 
     EnqueueRequest(PlayerId, Request);
 }
@@ -219,15 +225,25 @@ void UROPPlayerDataSubsystem::FlushRequests()
     constexpr double MaxWaitSeconds = 5.0;
     constexpr float TickSeconds = 0.01f;
 
+    /* 재시도를 기다리던 저장은 바로 보낸다 */
+    bFlushing = true;
+    for (TPair<FString, TArray<TSharedRef<FQueuedRequest>>>& Queue : RequestQueues)
+    {
+        FQueuedRequest& Front = *Queue.Value[0];
+        Front.RetryTime = FMath::Min(Front.RetryTime, FPlatformTime::Seconds());
+    }
+
     const double EndTime = FPlatformTime::Seconds() + MaxWaitSeconds;
     while (!RequestQueues.IsEmpty() && FPlatformTime::Seconds() < EndTime)
     {
-        /* 완료 콜백(FinishRequest)이 이 안에서 불려 다음 요청을 보낸다 */
+        RetryDueRequests();
+
+        /* 완료 콜백(HandleResponse)이 이 안에서 불려 다음 요청을 보낸다 */
         FHttpModule::Get().GetHttpManager().Tick(TickSeconds);
         FPlatformProcess::Sleep(TickSeconds);
     }
 
-    for (const TPair<FString, TArray<FHttpRequestRef>>& Queue : RequestQueues)
+    for (const TPair<FString, TArray<TSharedRef<FQueuedRequest>>>& Queue : RequestQueues)
     {
         UE_LOG(LogROPGame, Error, TEXT("[PlayerData] %d request(s) not finished at shutdown : %s"), Queue.Value.Num(), *Queue.Key);
     }
@@ -262,37 +278,75 @@ void UROPPlayerDataSubsystem::ReadConnectionSettings()
     UE_LOG(LogROPGame, Log, TEXT("[PlayerData] Enabled : %s"), *TableUrl);
 }
 
-FHttpRequestRef UROPPlayerDataSubsystem::CreateRequest(const FString& Verb, const FString& Url) const
+void UROPPlayerDataSubsystem::EnqueueRequest(const FString& PlayerId, const TSharedRef<FQueuedRequest>& Request)
 {
-    constexpr float TimeoutSeconds = 10.0f;
-
-    const FHttpRequestRef Request = FHttpModule::Get().CreateRequest();
-    Request->SetVerb(Verb);
-    Request->SetURL(Url);
-    Request->SetTimeout(TimeoutSeconds);
-    Request->SetHeader(TEXT("User-Agent"), TEXT("RiseOfPServer/1.0"));
-    Request->SetHeader(TEXT("apikey"), SecretKey);
-
-    return Request;
-}
-
-void UROPPlayerDataSubsystem::EnqueueRequest(const FString& PlayerId, const FHttpRequestRef& Request)
-{
-    TArray<FHttpRequestRef>& Queue = RequestQueues.FindOrAdd(PlayerId);
+    TArray<TSharedRef<FQueuedRequest>>& Queue = RequestQueues.FindOrAdd(PlayerId);
     Queue.Add(Request);
 
-    /* 보내지 못해도 완료 콜백은 불린다 → 반환값은 보지 않는다 */
     if (Queue.Num() == 1)
     {
-        Request->ProcessRequest();
+        SendFrontRequest(PlayerId);
+    }
+    else if (Queue[0]->RetryTime > 0.0)
+    {
+        ResolveWaitingRequests(PlayerId);
     }
 }
 
-void UROPPlayerDataSubsystem::FinishRequest(const FString& PlayerId)
+void UROPPlayerDataSubsystem::SendFrontRequest(const FString& PlayerId)
 {
-    TArray<FHttpRequestRef>* Queue = RequestQueues.Find(PlayerId);
+    constexpr float TimeoutSeconds = 10.0f;
+
+    FQueuedRequest& Front = *RequestQueues.FindChecked(PlayerId)[0];
+    Front.RetryTime = 0.0;
+
+    const FHttpRequestRef HttpRequest = FHttpModule::Get().CreateRequest();
+    HttpRequest->SetVerb(Front.Verb);
+    HttpRequest->SetURL(Front.Url);
+    HttpRequest->SetTimeout(TimeoutSeconds);
+    HttpRequest->SetHeader(TEXT("User-Agent"), TEXT("RiseOfPServer/1.0"));
+    HttpRequest->SetHeader(TEXT("apikey"), SecretKey);
+    if (Front.IsSave())
+    {
+        HttpRequest->SetHeader(TEXT("Content-Type"), TEXT("application/json; charset=utf-8"));
+        /* 같은 player_id가 있으면 덮어쓰고, 저장한 내용은 돌려받지 않는다 */
+        HttpRequest->SetHeader(TEXT("Prefer"), TEXT("resolution=merge-duplicates,return=minimal"));
+        HttpRequest->SetContentAsString(Front.Body);
+    }
+
+    HttpRequest->OnProcessRequestComplete().BindWeakLambda(this, [this, PlayerId](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+    {
+        HandleResponse(PlayerId, Response, bConnected);
+    });
+
+    /* 보내지 못해도 완료 콜백은 불린다 → 반환값은 보지 않는다. 바로 불릴 수도 있으므로 이 뒤에서 줄을 건드리지 않는다 */
+    HttpRequest->ProcessRequest();
+}
+
+void UROPPlayerDataSubsystem::HandleResponse(const FString& PlayerId, const FHttpResponsePtr& Response, bool bConnected)
+{
+    /* 2초, 4초, 8초, 16초 뒤. 종료 중에는 FlushRequests가 끝낼 때까지 짧은 간격으로 계속 */
+    constexpr int32 MaxRetryCount = 4;
+    constexpr double FirstRetryDelay = 2.0;
+    constexpr double FlushRetryDelay = 0.5;
+
+    TArray<TSharedRef<FQueuedRequest>>* Queue = RequestQueues.Find(PlayerId);
     if (!Queue || Queue->IsEmpty())
     {
+        return;
+    }
+
+    const TSharedRef<FQueuedRequest> Front = (*Queue)[0];
+    if (Front->IsSave() && IsTemporaryFailure(Response, bConnected) && (bFlushing || Front->RetryCount < MaxRetryCount))
+    {
+        const double Delay = bFlushing ? FlushRetryDelay : FirstRetryDelay * (1 << Front->RetryCount);
+        ++Front->RetryCount;
+        Front->RetryTime = FPlatformTime::Seconds() + Delay;
+
+        UE_LOG(LogROPGame, Warning, TEXT("[PlayerData] Save will be retried in %.1fs (%d) : HTTP %d, PlayerId[%s]"),
+            Delay, Front->RetryCount, Response.IsValid() ? Response->GetResponseCode() : 0, *PlayerId);
+
+        ResolveWaitingRequests(PlayerId);
         return;
     }
 
@@ -300,12 +354,79 @@ void UROPPlayerDataSubsystem::FinishRequest(const FString& PlayerId)
     if (Queue->IsEmpty())
     {
         RequestQueues.Remove(PlayerId);
-        return;
+    }
+    else
+    {
+        SendFrontRequest(PlayerId);
     }
 
-    /* ProcessRequest 안에서 바로 완료되면 줄이 바뀔 수 있으므로 복사해 둔다 */
-    const FHttpRequestRef NextRequest = (*Queue)[0];
-    NextRequest->ProcessRequest();
+    Front->OnFinished(Response, bConnected);
+}
+
+void UROPPlayerDataSubsystem::ResolveWaitingRequests(const FString& PlayerId)
+{
+    TArray<TSharedRef<FQueuedRequest>>& Queue = RequestQueues.FindChecked(PlayerId);
+
+    /* 콜백에서 줄이 바뀔 수 있으므로 줄을 먼저 정리하고 콜백은 마지막에 부른다 */
+    TArray<TSharedRef<FQueuedRequest>> Cancelled;
+    while (Queue.Num() > 1 && Queue[0]->RetryTime > 0.0)
+    {
+        if (Queue[1]->IsSave())
+        {
+            UE_LOG(LogROPGame, Log, TEXT("[PlayerData] Failed save replaced by a newer one : PlayerId[%s]"), *PlayerId);
+            Cancelled.Add(Queue[0]);
+            Queue.RemoveAt(0);
+        }
+        else
+        {
+            UE_LOG(LogROPGame, Warning, TEXT("[PlayerData] Load refused while a save is waiting for retry : PlayerId[%s]"), *PlayerId);
+            Cancelled.Add(Queue[1]);
+            Queue.RemoveAt(1);
+        }
+    }
+
+    /* 새 저장으로 바뀌었으면 기다리지 않고 바로 보낸다 */
+    if (Queue[0]->RetryTime <= 0.0)
+    {
+        SendFrontRequest(PlayerId);
+    }
+
+    for (const TSharedRef<FQueuedRequest>& Request : Cancelled)
+    {
+        Request->OnFinished(nullptr, false);
+    }
+}
+
+void UROPPlayerDataSubsystem::RetryDueRequests()
+{
+    const double Now = FPlatformTime::Seconds();
+
+    /* 보내는 동안 줄이 바뀔 수 있으므로 대상을 먼저 모은다 */
+    TArray<FString> DuePlayerIds;
+    for (const TPair<FString, TArray<TSharedRef<FQueuedRequest>>>& Queue : RequestQueues)
+    {
+        const double RetryTime = Queue.Value[0]->RetryTime;
+        if (RetryTime > 0.0 && RetryTime <= Now)
+        {
+            DuePlayerIds.Add(Queue.Key);
+        }
+    }
+
+    for (const FString& PlayerId : DuePlayerIds)
+    {
+        SendFrontRequest(PlayerId);
+    }
+}
+
+bool UROPPlayerDataSubsystem::IsTemporaryFailure(const FHttpResponsePtr& Response, bool bConnected)
+{
+    if (!bConnected || !Response.IsValid())
+    {
+        return true;
+    }
+
+    const int32 Code = Response->GetResponseCode();
+    return Code >= EHttpResponseCodes::ServerError || Code == EHttpResponseCodes::RequestTimeout || Code == EHttpResponseCodes::TooManyRequests;
 }
 
 EROPPlayerDataLoadResult UROPPlayerDataSubsystem::ParseLoadResponse(const FHttpResponsePtr& Response, FROPPlayerSaveData& OutSaveData)
