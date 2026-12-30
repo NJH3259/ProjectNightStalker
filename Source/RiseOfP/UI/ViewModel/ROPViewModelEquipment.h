@@ -52,6 +52,12 @@ public:
     /* 슬롯 선택. 쓰지 않는 슬롯이면 선택 해제. 아이템을 고르는 중이면 후보도 새 슬롯에 맞춘다 */
     UFUNCTION(BlueprintCallable, Category = "Equipment")
     void SelectSlot(FGameplayTag SlotTag);
+    
+    /* 다음에 장비 창을 열 때 시작할 슬롯을 정한다 (그 슬롯이 있는 탭이 열린다) */
+    void SetStartSlot(const FGameplayTag& SlotTag) { StartSlotTag = SlotTag; }
+
+    /* 시작할 슬롯. 정해 두지 않았으면 빈 태그 (한 번 읽으면 지운다) */
+    FGameplayTag ConsumeStartSlot();
 
     /* 선택한 슬롯에 넣을 아이템 고르기 시작 / 끝 */
     UFUNCTION(BlueprintCallable, Category = "Equipment")
@@ -127,4 +133,7 @@ private:
 
     TWeakObjectPtr<UROPViewModelInventory> InventoryViewModel;
     FDelegateHandle EquipmentStateChangedHandle;
+    
+        /* 다음에 창을 열 때 시작할 슬롯 (SetStartSlot) */
+    FGameplayTag StartSlotTag;
 };

@@ -130,6 +130,13 @@ public:
     
     /* 맵 이동 : 이전 PlayerState의 인벤토리(보유 / 장착 / 활성 슬롯)를 이어받는다 */
     void CopyFrom(const UROPInventoryManagerComponent* Other);
+
+    /* 초기 보유 / 장착 아이템으로 시작한다 (게임모드가 접속할 때 부른다). 이미 구성됐으면 아무것도 하지 않는다. BeginPlay 전이면 BeginPlay에서 구성한다 */
+    void SetupStartingItems();
+
+    /* 저장해 둔 인벤토리로 교체한다 (저장소에서 불러온 플레이어 데이터). bRefill : 맵 이동처럼 기본 아이템과 가방을 보충할지
+     * 장착할 수 없는 슬롯은 해제하고, 활성 슬롯이 없거나 잘못된 묶음은 첫 슬롯을 활성화한다. BeginPlay 전이면 false */
+    bool RestoreSavedInventory(const TArray<FROPInventoryEntry>& SavedEntries, const TArray<FROPActiveEquipmentSlot>& SavedActiveSlots, bool bRefill);
 #pragma endregion
 
 #pragma region[Client Request Functions]
@@ -195,6 +202,9 @@ public:
 
     /* 해당 아이템의 보유 수량 합계 */
     int32 GetTotalQuantity(const FPrimaryAssetId& ItemId) const;
+
+    /* 인벤토리가 구성되었거나, 이전 맵에서 넘어온 값이 복원을 기다리는 중인지 */
+    bool HasInventoryData() const { return !ActiveSlots.IsEmpty() || bHasTravelInventory; }
 
     /* 현재 인벤토리 내용을 로그로 출력 (디버그용. 콘솔 명령 ROP.DumpInventory) */
     void DumpInventory() const;
@@ -269,8 +279,8 @@ private:
     /* 퀵슬롯에서 빠진 수량 0 항목 정리 (창고 수량이 있거나 기본 아이템이면 남는다) */
     void RemoveDepletedEntry(const FGuid EntryId);
     
-    /* 보관해 둔 이전 맵의 인벤토리로 교체 (서버) */
-    void RestoreTravelInventory();
+    /* 보관해 둔 이전 맵의 인벤토리로 교체 (서버). bRefill : 기본 아이템과 가방을 보충할지 */
+    void RestoreTravelInventory(bool bRefill = true);
     
     /* 보관함 수량을 꺼내 가방을 최대 수량까지 채운다 (서버) */
     void RefillFromStorage();
@@ -358,4 +368,7 @@ private:
     bool bQuickSlotSwitchPending = false;
     
     bool bHasTravelInventory = false;
+
+    /* BeginPlay 전에 SetupStartingItems가 불렸다 */
+    bool bStartingItemsRequested = false;
 };

@@ -7,6 +7,7 @@
 #include <Player/State/ROPPlayerState.h>
 #include <Character/Player/ROPPlayerCharacter.h>
 #include <Game/State/ROPGameStateBase.h>
+#include <Game/Components/ROPPlayerSaveComponent.h>
 #include <Player/HUD/ROPHUD.h>
 #include <GlobalDefines/ROPLogDefines.h>
 #include <GlobalDefines/ROPGameplayTags.h>
@@ -23,6 +24,8 @@ AROPGameModeBase::AROPGameModeBase()
     HUDClass = AROPHUD::StaticClass();
 
     bUseSeamlessTravel = true;
+
+    PlayerSaveComponent = CreateDefaultSubobject<UROPPlayerSaveComponent>(TEXT("PlayerSaveComponent"));
 }
 
 void AROPGameModeBase::GrantErgoToAllPlayers(int32 Amount)
@@ -69,6 +72,49 @@ void AROPGameModeBase::GrantItemsToAllPlayers(const TArray<FROPDropItem>& Items)
     }
 }
 
+void AROPGameModeBase::PreLoginAsync(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, const FOnPreLoginCompleteDelegate& OnComplete)
+{
+    /* 인원, 진행 단계 등 기존 접속 검사. 거절할 플레이어의 데이터는 불러오지 않는다 */
+    FString ErrorMessage;
+    PreLogin(Options, Address, UniqueId, ErrorMessage);
+    if (!ErrorMessage.IsEmpty())
+    {
+        OnComplete.ExecuteIfBound(ErrorMessage);
+        return;
+    }
+
+    /* 불러오지 못해도 접속은 허락한다 (초기 아이템으로 시작하고 저장하지 않는다) */
+    PlayerSaveComponent->LoadBeforeLogin(Options, [OnComplete]()
+    {
+        OnComplete.ExecuteIfBound(FString());
+    });
+}
+
+void AROPGameModeBase::InitSeamlessTravelPlayer(AController* NewController)
+{
+    Super::InitSeamlessTravelPlayer(NewController);
+
+    PlayerSaveComponent->SetupTravelPlayer(NewController ? NewController->GetPlayerState<AROPPlayerState>() : nullptr);
+}
+
+void AROPGameModeBase::Logout(AController* Exiting)
+{
+    PlayerSaveComponent->SavePlayer(Exiting ? Exiting->GetPlayerState<AROPPlayerState>() : nullptr, TEXT("Logout"));
+
+    Super::Logout(Exiting);
+}
+
+void AROPGameModeBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    /* 맵 이동은 StartToLeaveMap에서 저장했다 */
+    if (EndPlayReason != EEndPlayReason::LevelTransition)
+    {
+        PlayerSaveComponent->SaveAllPlayers(TEXT("ServerShutdown"));
+    }
+
+    Super::EndPlay(EndPlayReason);
+}
+
 FString AROPGameModeBase::InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal)
 {
     FString ErrorMessage = Super::InitNewPlayer(NewPlayerController, UniqueId, Options, Portal);
@@ -83,6 +129,9 @@ FString AROPGameModeBase::InitNewPlayer(APlayerController* NewPlayerController, 
     {
         ChangeName(NewPlayerController, NewPlayerName, false);
     }
+
+    /* 시작 인벤토리 구성 : 저장된 데이터 또는 초기 아이템 */
+    PlayerSaveComponent->SetupNewPlayer(NewPlayerController->GetPlayerState<AROPPlayerState>(), Options);
 
     return ErrorMessage;
 }
@@ -108,6 +157,9 @@ void AROPGameModeBase::PostSeamlessTravel()
 void AROPGameModeBase::StartToLeaveMap()
 {
     ROP_LOG(LogROPGame, Log, TEXT("Begin"));
+
+    /* 출발과 호텔 복귀. 이동 도중에 접속이 끊겨도 여기까지는 남는다 */
+    PlayerSaveComponent->SaveAllPlayers(TEXT("LeaveMap"));
 
     Super::StartToLeaveMap();
 

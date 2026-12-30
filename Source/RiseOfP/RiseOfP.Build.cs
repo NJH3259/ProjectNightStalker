@@ -37,7 +37,10 @@ public class RiseOfP : ModuleRules
         PrivateDependencyModuleNames.AddRange(new string[]
         {
             "CableComponent",
+            "CinematicCamera",
             "GameplayTasks",
+            "HTTP",
+            "Json",
             "NetCore",
             "Niagara",
             "NiagaraCore",

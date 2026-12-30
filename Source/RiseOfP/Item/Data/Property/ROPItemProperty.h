@@ -74,6 +74,10 @@ public:
     /* 강인도 공격력 : 한 대 때릴 때 강인도를 깎는 양 (히트 데이터의 ToughDamageRatio를 곱한다) */
     UPROPERTY(EditDefaultsOnly, Category = "Weapon|Tough", meta = (ClampMin = "0.0"))
     float ToughPower = 1.f;
+
+    /* 넉백 거리 배율 (원작 _knockback_distance_ratio. 장미검, 변형 대검 모두 0.3). 히트 데이터의 KnockbackDistance에 곱한다 */
+    UPROPERTY(EditDefaultsOnly, Category = "Weapon|Knockback", meta = (ClampMin = "0.0"))
+    float KnockbackDistanceRatio = 0.3f;
 };
 
 /* 리전암 기능 설명 한 줄 (교체 화면에 표시. 원작 SlaveArmTreeInfo의 이름과 설명) */
@@ -107,6 +111,10 @@ public:
     /* 강인도 공격력 (원작 _rigidity. 무기의 ToughPower와 같은 값) */
     UPROPERTY(EditDefaultsOnly, Category = "LegionArm", meta = (ClampMin = "0.0"))
     float ToughPower = 1.f;
+
+    /* 넉백 거리 배율 (1 = 히트 데이터 그대로). 히트 데이터를 바꾸지 않고 이 리전암으로 미는 거리만 줄일 때 쓴다 */
+    UPROPERTY(EditDefaultsOnly, Category = "LegionArm", meta = (ClampMin = "0.0"))
+    float KnockbackDistanceRatio = 1.0f;
 
     /* 공격 적중 시 페이블 충전 기준값 (원작 _attack_gain_frenzy_point_passive). 히트 데이터 FableGainRatio를 곱한다 */
     UPROPERTY(EditDefaultsOnly, Category = "LegionArm", meta = (ClampMin = "0.0"))

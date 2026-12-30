@@ -8,6 +8,7 @@
 #include "ROPGameModeBase.generated.h"
 
 struct FROPDropItem;
+class UROPPlayerSaveComponent;
 /**
  * 
  */
@@ -38,9 +39,22 @@ protected:
      */
     static bool IsSwappedOutPlayerController(const APlayerController* PC) { return PC && PC->PendingSwapConnection; }
 
+    /* 플레이어 데이터를 불러오고 저장하는 컴포넌트 */
+    UROPPlayerSaveComponent* GetPlayerSaveComponent() const { return PlayerSaveComponent; }
+
+    virtual void Logout(AController* Exiting) override;
+
 private:
+    virtual void PreLoginAsync(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, const FOnPreLoginCompleteDelegate& OnComplete) override;
+    virtual void InitSeamlessTravelPlayer(AController* NewController) override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal = TEXT("")) override;
     virtual void HandleSeamlessTravelPlayer(AController*& C) override;
     virtual void PostSeamlessTravel() override;
     virtual void StartToLeaveMap() override;
+
+private:
+    /* 플레이어 데이터 불러오기 / 저장 시점 관리 (서버) */
+    UPROPERTY(VisibleAnywhere, Category = "PlayerData")
+    TObjectPtr<UROPPlayerSaveComponent> PlayerSaveComponent;
 };

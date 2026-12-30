@@ -58,6 +58,13 @@ void UROPViewModelEquipment::SelectSlot(FGameplayTag SlotTag)
     }
 }
 
+FGameplayTag UROPViewModelEquipment::ConsumeStartSlot()
+{
+    const FGameplayTag Result = StartSlotTag;
+    StartSlotTag = FGameplayTag();
+    return Result;
+}
+
 void UROPViewModelEquipment::BeginSelectItem()
 {
     if (!SelectedSlotTag.IsValid() || bIsSelectingItem)

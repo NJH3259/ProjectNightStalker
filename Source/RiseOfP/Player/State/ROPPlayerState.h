@@ -91,6 +91,10 @@ public:
     UROPInventoryManagerComponent* GetInventoryManagerComponent() const { return InventoryManagerComponent; }
     UROPCurrencyManagerComponent* GetCurrencyManagerComponent() const { return CurrencyManagerComponent; }
 
+    /* Server - 저장소에서 이 플레이어를 가리키는 ID. 비어 있으면 저장하지 않는 플레이어 (UROPPlayerSaveComponent가 정한다) */
+    const FString& GetSavePlayerId() const { return SavePlayerId; }
+    void SetSavePlayerId(const FString& NewSavePlayerId) { SavePlayerId = NewSavePlayerId; }
+
 private:
     /* 플레이어 Pawn Possessed 이벤트 처리 함수 */
     UFUNCTION()
@@ -119,6 +123,10 @@ private:
 
     /* 초기 Ability 및 GameplayEffect 적용 여부 */
     uint8 bGrantedInitialAbilitySet : 1;
+
+private:
+    /* 저장소의 플레이어 ID (서버에만 있고 복제하지 않는다. 맵을 옮기면 CopyProperties로 넘긴다) */
+    FString SavePlayerId;
 
 private:
     /* 생존 상태 (서버가 정해 복제) */

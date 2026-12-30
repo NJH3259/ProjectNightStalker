@@ -60,8 +60,14 @@ public:
     UFUNCTION(BlueprintPure, FieldNotify)
     bool IsBasicItem() const;
     
-    /* 이 슬롯에 장착할 수 있는 아이템인지 (데이터 로드 전이면 false) */
+    /* 선택한 슬롯에 장착할 수 있는 아이템인지 검증 (데이터 로드 전이면 false) */
     bool CanEquipTo(const FGameplayTag& SlotTag) const { return AllowedEquipmentSlots.HasTagExact(SlotTag); }
+    
+    /* 이 묶음(탭: 대분류)의 슬롯에 장착할 수 있는 아이템인지 (예 : Item.EquipmentSlots.Weapons. 데이터 로드 전이면 false) */
+    bool CanEquipToGroup(const FGameplayTag& SlotGroupTag) const { return AllowedEquipmentSlots.HasTag(SlotGroupTag); }
+
+    /* 인벤토리 메뉴에서 바로 쓸 수 있는지 (누르고 있어야 하는 Hold 아이템은 제외) */
+    bool CanUseFromMenu() const { return bIsInstantUse && Quantity > 0; }
     
     /* 인벤토리 창과 장비 창의 아이템 목록에 보일지. 다 쓴 일반 소모품은 퀵슬롯에만 남기고 목록에서는 숨긴다
    (기본 아이템과 창고 수량이 남은 아이템은 흐리게 계속 보인다) */
@@ -145,6 +151,9 @@ private:
     FROPItemProperty_LegionArm LegionArmInfo;
 
     bool bIsLegionArm = false;
+    
+    /* 한 번 눌러 쓰는 아이템인지 (SlotItem 속성의 UseMode가 Instant) */
+    bool bIsInstantUse = false;
     
     /* 장착 가능한 슬롯 (Equippable 속성 복사본). 장비가 아니면 비어 있다 */
     UPROPERTY(Transient)

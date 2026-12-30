@@ -50,6 +50,9 @@ void UROPViewModelInventoryItem::SetItemData(const UROPItemData* ItemData)
     const FROPItemProperty_Equippable* Equippable = ItemData->GetItemProperty<FROPItemProperty_Equippable>();
     AllowedEquipmentSlots = Equippable ? Equippable->AllowedEquipmentSlots : FGameplayTagContainer();
     
+    const FROPItemProperty_SlotItem* SlotItem = ItemData->GetItemProperty<FROPItemProperty_SlotItem>();
+    bIsInstantUse = SlotItem && SlotItem->UseMode == EROPItemUseMode::Instant;
+    
     const FROPItemBasicInfo& Info = ItemData->GetBasicInfo();
     
     SetItemName(Info.ItemName);

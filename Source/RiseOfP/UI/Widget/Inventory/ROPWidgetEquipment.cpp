@@ -23,6 +23,7 @@ UROPWidgetEquipment::UROPWidgetEquipment(const FObjectInitializer& ObjectInitial
 {
     SlotBindings.Emplace(TEXT("Slot_Weapon_1"), ROPGameplayTags::Item_EquipmentSlots_Weapons_1, 0);
     SlotBindings.Emplace(TEXT("Slot_Weapon_2"), ROPGameplayTags::Item_EquipmentSlots_Weapons_2, 0);
+    SlotBindings.Emplace(TEXT("Slot_SlaveArm_1"), ROPGameplayTags::Item_EquipmentSlots_LegionArm_1, 0);
     SlotBindings.Emplace(TEXT("Belt1_0"), ROPGameplayTags::Item_EquipmentSlots_QuickSlots_UpperSlots_1, 1);
     SlotBindings.Emplace(TEXT("Belt1_1"), ROPGameplayTags::Item_EquipmentSlots_QuickSlots_UpperSlots_2, 1);
     SlotBindings.Emplace(TEXT("Belt1_2"), ROPGameplayTags::Item_EquipmentSlots_QuickSlots_UpperSlots_3, 1);
@@ -32,7 +33,7 @@ UROPWidgetEquipment::UROPWidgetEquipment(const FObjectInitializer& ObjectInitial
 
     UnusedWidgetNames = {
         TEXT("Slot_Weapon_3"),
-        TEXT("SubTitle_SlaveArm"), TEXT("Slot_SlaveArm_1"), TEXT("Slot_SlaveArm_2"), TEXT("Slot_SlaveArm_3"),
+        TEXT("Slot_SlaveArm_2"), TEXT("Slot_SlaveArm_3"),
         TEXT("SubTitle_Gear"), TEXT("Slot_Ear_1"), TEXT("Slot_Ear_2"), TEXT("Slot_Ear_3"), TEXT("Slot_Ear_4"), TEXT("Slot_Ear_5"),
         TEXT("SubTitle_Frame"), TEXT("Slot_Upper"), TEXT("Slot_Head"), TEXT("Slot_Lower"), TEXT("Slot_Foot"),
         TEXT("Belt1_3"), TEXT("Belt1_4"), TEXT("Belt2_3"), TEXT("Belt2_4"),
@@ -42,6 +43,7 @@ UROPWidgetEquipment::UROPWidgetEquipment(const FObjectInitializer& ObjectInitial
     };
     
     SubTitleTexts.Add(TEXT("SubTitle_Weapon"), NSLOCTEXT("ROPEquipment", "Weapon", "무기"));
+    SubTitleTexts.Add(TEXT("SubTitle_SlaveArm"), NSLOCTEXT("ROPEquipment", "LegionArm", "리전 암"));
     SubTitleTexts.Add(TEXT("SubTitle_Belt_1"), NSLOCTEXT("ROPEquipment", "BeltRow1", "상단 벨트"));
     SubTitleTexts.Add(TEXT("SubTitle_Belt_2"), NSLOCTEXT("ROPEquipment", "BeltRow2", "하단 벨트"));
 }
@@ -206,6 +208,13 @@ void UROPWidgetEquipment::BindEquipmentViewModel()
     bQuickSelect = TryBeginQuickSelect();
     if (!bQuickSelect)
     {
+        /* 인벤토리의 "장비로 이동"으로 열었으면 정해 둔 슬롯의 탭에서 시작한다 */
+        const int32 StartTabIndex = EquipmentViewModel ? FindTabOfSlot(EquipmentViewModel->ConsumeStartSlot()) : INDEX_NONE;
+        if (StartTabIndex != INDEX_NONE)
+        {
+            ApplyTabSelection(StartTabIndex);
+        }
+
         /* 지난번에 고른 슬롯이 그대로면 알림이 오지 않으므로 직접 맞춘다 */
         SelectFirstSlot();
         RefreshSlots();

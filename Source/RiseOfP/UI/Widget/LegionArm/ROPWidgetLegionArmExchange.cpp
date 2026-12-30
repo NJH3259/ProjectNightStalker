@@ -135,8 +135,8 @@ FReply UROPWidgetLegionArmExchange::NativeOnMouseButtonDown(const FGeometry& InG
 {
     Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 
-    /* 빈 곳을 눌러도 여기서 처리한 것으로 한다 (처리하지 않으면 게임 뷰포트가 포커스를 가져가 키 입력을 못 받는다) */
-    return FReply::Handled();
+    /* 빈 곳을 눌러도 여기서 처리한 것으로 한다 (처리하지 않으면 게임 뷰포트가 포커스를 가져가 키 입력을 못 받는다). 끌면 뒤의 캐릭터가 돈다 */
+    return BeginCharacterDrag(InMouseEvent);
 }
 
 #pragma region [ViewModel]

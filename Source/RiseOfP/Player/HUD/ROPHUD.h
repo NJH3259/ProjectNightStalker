@@ -9,6 +9,7 @@
 #include <FieldNotificationId.h>
 #include <Player/State/ROPPlayerState.h>
 #include <Game/Defines/ROPGameEnums.h>
+#include <UI/Defines/ROPUIEnums.h>
 #include <UI/Defines/ROPUIStructs.h>
 #include "ROPHUD.generated.h"
 
@@ -34,6 +35,8 @@ class UROPViewModelSetting;
 class UROPViewModelWindow;
 class UROPWidgetWindow;
 class UROPViewModelUIScreen;
+class ULevelStreamingDynamic;
+class AROPCharacterRoom;
 struct FROPTravelChapter;
 class UROPViewModelPlayerStatus;
 class UROPViewModelInteraction;
@@ -234,6 +237,23 @@ public:
     void CloseWindow(UROPViewModelWindow* Window);
 #pragma endregion
 
+#pragma region [Character Room]
+public:
+    /* 화면 뒤 캐릭터 방의 캐릭터를 끌어서 돌린다 (끈 가로 거리, 화면 배율을 뺀 픽셀). 방이 꺼져 있으면 아무 일도 없다 */
+    void DragCharacterRoom(float DragDistance);
+
+private:
+    /* 장비 창에서 고른 칸이나 그 칸의 아이템이 바뀌면 방의 캐릭터가 그 무기를 들게 한다 */
+    void HandleEquipmentSelectionChanged(UObject* Object, UE::FieldNotification::FFieldId FieldId);
+    void RefreshCharacterRoomWeapon();
+
+    /* 떠 있는 화면 중 맨 위에서부터 처음으로 방을 쓰는 화면의 값. 없으면 None */
+    EROPCharacterRoomView GetWantedCharacterRoomView() const;
+
+    /* 불러온 방 레벨에 놓인 방 액터. 아직 안 불러왔으면 nullptr */
+    AROPCharacterRoom* FindCharacterRoom() const;
+#pragma endregion
+
 #pragma region [Setting]
 private:
     /* 설정 창에서 "타이틀 화면"을 골랐을 때 → 확인 팝업 → ReturnToTitle */
@@ -262,6 +282,13 @@ private:
      */
     void PushUIScreen(UROPViewModelUIScreen* Screen);
     void PopUIScreen(UROPViewModelUIScreen* Screen);
+
+    /* 떠 있는 화면 중 캐릭터 방을 쓰는 맨 위 화면에 맞춰 방 레벨을 보이고 숨긴다. 레벨이 보이는 데 몇 프레임 걸리면 보인 뒤 다시 불린다 */
+    UFUNCTION()
+    void RefreshCharacterRoom();
+
+    /* 캐릭터 방 레벨을 숨긴 채로 미리 불러온다. 이 클라이언트만 갖는 레벨이라 서버에 알리지 않는다 */
+    void LoadCharacterRoomLevel();
 
     /* 화면을 덮는 UI가 하나라도 떠 있는지 */
     bool IsAnyUIScreenOpen() const;
@@ -494,6 +521,10 @@ private:
     /* 떠 있는 화면 (뜬 순서, 맨 뒤 = 맨 위 = 입력을 받는 화면) */
     UPROPERTY()
     TArray<TObjectPtr<UROPViewModelUIScreen>> OpenUIScreens;
+
+    /* 이 클라이언트에만 불러온 캐릭터 방 레벨 */
+    UPROPERTY(Transient)
+    TObjectPtr<ULevelStreamingDynamic> CharacterRoomStreaming;
     
     /* 아이템 획득 알림 */
     UPROPERTY()
@@ -709,6 +740,14 @@ protected:
     /* 창 이름(ESC 메뉴 버튼의 WidgetName) → 창 위젯 클래스. 예 : Equipment → UIW_Equipment, Inventory → UIW_Inventory */
     UPROPERTY(EditDefaultsOnly, Category = "UI|Window")
     TMap<FName, TSoftClassPtr<UROPWidgetWindow>> WindowClasses;
+
+    /* 장비 창·리전 암 화면 뒤에 내 캐릭터를 보여 주는 방 레벨 (AROPCharacterRoom 하나와 벽, 조명이 들어 있다) */
+    UPROPERTY(EditDefaultsOnly, Category = "UI|Window")
+    TSoftObjectPtr<UWorld> CharacterRoomLevel;
+
+    /* 방을 둘 자리. 맵과 겹치지 않는 높은 곳 (낮은 곳은 높이 안개가 짙다) */
+    UPROPERTY(EditDefaultsOnly, Category = "UI|Window")
+    FVector CharacterRoomLocation = FVector(0.f, 0.f, 500000.f);
 
     /* 창을 올릴 뷰포트 Z 순서 (메인 HUD 위젯 = 0보다 위) */
     UPROPERTY(EditDefaultsOnly, Category = "UI|Window")

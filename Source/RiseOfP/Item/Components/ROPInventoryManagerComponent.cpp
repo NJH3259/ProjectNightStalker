@@ -79,12 +79,12 @@ void UROPInventoryManagerComponent::BeginPlay()
 
     if (HasAuthority())
     {
-        /* 이전 맵에서 넘어온 인벤토리가 있으면 시작 아이템 대신 복원한다 */
+        /* 이전 맵에서 넘어온 인벤토리가 있으면 복원한다. 처음 접속했을 때 무엇으로 시작할지는 게임모드가 정한다 (UROPPlayerSaveComponent) */
         if (bHasTravelInventory)
         {
             RestoreTravelInventory();
         }
-        else
+        else if (bStartingItemsRequested)
         {
             InitializeStartingItems();
         }
@@ -581,7 +581,7 @@ bool UROPInventoryManagerComponent::SwitchQuickSlotGroup(const FGameplayTag& Gro
 
 void UROPInventoryManagerComponent::CopyFrom(const UROPInventoryManagerComponent* Other)
 {
-    /* 활성 슬롯이 없으면 이전 인벤토리가 구성되기 전이다 → 시작 아이템을 그대로 쓴다 */
+    /* 활성 슬롯이 없으면 이전 인벤토리가 구성되기 전이다 → 넘겨받을 것이 없다 (게임모드가 초기 아이템으로 구성한다) */
     if (!HasAuthority() || !Other || Other == this || Other->ActiveSlots.IsEmpty())
     {
         return;
@@ -596,6 +596,112 @@ void UROPInventoryManagerComponent::CopyFrom(const UROPInventoryManagerComponent
     {
         RestoreTravelInventory();
     }
+}
+
+void UROPInventoryManagerComponent::SetupStartingItems()
+{
+    if (!HasAuthority() || HasInventoryData())
+    {
+        return;
+    }
+
+    if (!HasBegunPlay())
+    {
+        bStartingItemsRequested = true;
+        return;
+    }
+
+    InitializeStartingItems();
+}
+
+bool UROPInventoryManagerComponent::RestoreSavedInventory(const TArray<FROPInventoryEntry>& SavedEntries, const TArray<FROPActiveEquipmentSlot>& SavedActiveSlots, bool bRefill)
+{
+    if (!HasAuthority() || !HasBegunPlay())
+    {
+        return false;
+    }
+
+    /* 장착 슬롯 검사 : 지금 쓰는 슬롯이고, 그 아이템을 장착할 수 있고, 한 슬롯에 하나만 */
+    TArray<FROPInventoryEntry> NewEntries = SavedEntries;
+    FGameplayTagContainer UsedSlots;
+    for (FROPInventoryEntry& Entry : NewEntries)
+    {
+        if (!Entry.IsEquipped())
+        {
+            continue;
+        }
+
+        const UROPItemData* ItemData = LoadItemData(Entry.ItemId);
+        const FROPItemProperty_Equippable* EquippableProperty = ItemData ? ItemData->GetItemProperty<FROPItemProperty_Equippable>() : nullptr;
+        if (!EquipmentSlots.Contains(Entry.EquippedSlotTag)
+            || !EquippableProperty || !EquippableProperty->AllowedEquipmentSlots.HasTagExact(Entry.EquippedSlotTag)
+            || UsedSlots.HasTagExact(Entry.EquippedSlotTag))
+        {
+            UE_LOG(LogROPItem, Warning, TEXT("[%s] Unequipped invalid slot : %s -> %s"), ANSI_TO_TCHAR(__FUNCTION__),
+                *Entry.ItemId.ToString(), *Entry.EquippedSlotTag.ToString());
+            Entry.EquippedSlotTag = FGameplayTag();
+            continue;
+        }
+
+        UsedSlots.AddTag(Entry.EquippedSlotTag);
+    }
+
+    /* 활성 슬롯 검사 : 지금 쓰는 슬롯(선택 묶음 항목은 지금 쓰는 퀵슬롯 묶음)만 남긴다 */
+    TArray<FROPActiveEquipmentSlot> NewActiveSlots;
+    auto AddActiveSlot = [&NewActiveSlots](const FGameplayTag& GroupTag, const FGameplayTag& SlotTag)
+    {
+        const bool bExists = NewActiveSlots.ContainsByPredicate([&GroupTag](const FROPActiveEquipmentSlot& Item)
+        {
+            return Item.GroupTag.MatchesTagExact(GroupTag);
+        });
+
+        if (!bExists)
+        {
+            FROPActiveEquipmentSlot& NewSlot = NewActiveSlots.AddDefaulted_GetRef();
+            NewSlot.GroupTag = GroupTag;
+            NewSlot.SlotTag = SlotTag;
+        }
+    };
+
+    for (const FROPActiveEquipmentSlot& ActiveSlot : SavedActiveSlots)
+    {
+        TArray<FGameplayTag> GroupSlots;
+        const bool bSelectedGroup = ActiveSlot.GroupTag.MatchesTagExact(QuickSlotRootTag);
+        GetGroupSlots(bSelectedGroup ? ActiveSlot.SlotTag : ActiveSlot.GroupTag, GroupSlots);
+
+        const bool bValid = bSelectedGroup
+            ? !GroupSlots.IsEmpty() && GetSlotGroupTag(ActiveSlot.SlotTag).MatchesTagExact(QuickSlotRootTag)
+            : GroupSlots.Contains(ActiveSlot.SlotTag);
+        if (bValid)
+        {
+            AddActiveSlot(ActiveSlot.GroupTag, ActiveSlot.SlotTag);
+        }
+    }
+
+    /* 저장한 뒤에 새로 생긴 묶음 등 빠진 것을 채운다 */
+    for (const FGameplayTag& SlotTag : EquipmentSlots)
+    {
+        AddActiveSlot(GetSlotGroupTag(SlotTag), SlotTag);
+    }
+    AddActiveSlot(QuickSlotRootTag, InitialQuickSlotGroup);
+
+    /* 맵 이동과 같은 방법으로 교체 */
+    const TArray<FROPActiveEquipmentSlot> PreviousActiveSlots = ActiveSlots;
+    TravelEntries = MoveTemp(NewEntries);
+    TravelActiveSlots = MoveTemp(NewActiveSlots);
+    bHasTravelInventory = true;
+    RestoreTravelInventory(bRefill);
+
+    /* 교체 후 활성 아이템이 없는 묶음은 따로 알려야 캐릭터가 들고 있던 장비 액터가 사라진다 */
+    for (const FROPActiveEquipmentSlot& PreviousSlot : PreviousActiveSlots)
+    {
+        if (!PreviousSlot.GroupTag.MatchesTagExact(QuickSlotRootTag) && !GetActiveEntry(PreviousSlot.GroupTag))
+        {
+            NotifyActiveItemChanged(PreviousSlot.GroupTag);
+        }
+    }
+
+    return true;
 }
 #pragma endregion
 
@@ -1160,7 +1266,7 @@ void UROPInventoryManagerComponent::RemoveDepletedEntry(const FGuid EntryId)
     }
 }
 
-void UROPInventoryManagerComponent::RestoreTravelInventory()
+void UROPInventoryManagerComponent::RestoreTravelInventory(bool bRefill)
 {
     if (!HasAuthority() || !bHasTravelInventory)
     {
@@ -1196,6 +1302,11 @@ void UROPInventoryManagerComponent::RestoreTravelInventory()
     /* 기본 아이템은 맵 이동 시 시작 수량까지 보충 */
     for (const FROPInitialItemEntry& InitialItem : InitialItems)
     {
+        if (!bRefill)
+        {
+            break;
+        }
+
         const UROPItemData* ItemData = LoadItemData(InitialItem.ItemId);
         FROPInventoryEntry* Entry = FindEntryByItemIdMutable(InitialItem.ItemId);
         if (!ItemData || !Entry || !ROPInventory::IsBasicItem(ItemData->GetBasicInfo()))
@@ -1213,7 +1324,10 @@ void UROPInventoryManagerComponent::RestoreTravelInventory()
     }
     
     /* 보관함에 남은 수량으로 가방을 채운다 */
-    RefillFromStorage();
+    if (bRefill)
+    {
+        RefillFromStorage();
+    }
 
     /* 새 ASC에 장착 / 활성화 효과를 다시 적용 */
     for (const FROPInventoryEntry& Entry : InventoryList.Entries)

@@ -121,6 +121,8 @@ void AROPPlayerState::CopyProperties(APlayerState* PlayerState)
     /* 새 PlayerState에 기존 플레이어 재화량 값 및 인벤토리 복사해오기 */
     if (AROPPlayerState* NewPlayerState = Cast<AROPPlayerState>(PlayerState))
     {
+        NewPlayerState->SetSavePlayerId(SavePlayerId);
+
         if (NewPlayerState->CurrencyManagerComponent)
         {
             NewPlayerState->CurrencyManagerComponent->CopyFrom(CurrencyManagerComponent);

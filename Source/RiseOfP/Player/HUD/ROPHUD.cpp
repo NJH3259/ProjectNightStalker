@@ -44,6 +44,7 @@
 #include <UI/ViewModel/ROPViewModelInventory.h>
 #include <UI/ViewModel/ROPViewModelQuickSlot.h>
 #include <UI/ViewModel/ROPViewModelEquipment.h>
+#include <UI/ViewModel/ROPViewModelInventoryItem.h>
 #include <UI/ViewModel/ROPViewModelCurrency.h>
 #include <UI/ViewModel/ROPViewModelItemAcquired.h>
 #include <UI/ViewModel/ROPViewModelBossStatus.h>
@@ -53,9 +54,12 @@
 #include <UI/ViewModel/ROPViewModelMonologue.h>
 #include <Game/State/ROPGameStateBase.h>
 #include <Character/Monster/ROPMonsterBase.h>
+#include <LevelObject/CharacterRoom/ROPCharacterRoom.h>
 #include <AbilitySystemGlobals.h>
 #include <TimerManager.h>
 #include <Engine/GameViewportClient.h>
+#include <Engine/Level.h>
+#include <Engine/LevelStreamingDynamic.h>
 #include <UnrealClient.h>
 
 AROPHUD::AROPHUD()
@@ -94,6 +98,8 @@ void AROPHUD::BeginPlay()
 
     /* 맵에 들어오면 바로 게임 입력 모드 (커서 가두기 / 캡처). UI가 열리면 RefreshUIInputMode가 바꾼다 */
     ApplyGameInputMode();
+
+    LoadCharacterRoomLevel();
 
     /* Main HUD Widget 생성 */
     if (MainHUDWidgetClass)
@@ -171,6 +177,14 @@ void AROPHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
     {
         MainHUDWidget->RemoveFromParent();
         MainHUDWidget = nullptr;
+    }
+
+    /* 방 레벨을 내린다. 방이 켜져 있었으면 방 액터의 EndPlay가 시점을 되돌린다 */
+    if (CharacterRoomStreaming)
+    {
+        CharacterRoomStreaming->OnLevelShown.RemoveDynamic(this, &ThisClass::RefreshCharacterRoom);
+        CharacterRoomStreaming->SetIsRequestingUnloadAndRemoval(true);
+        CharacterRoomStreaming = nullptr;
     }
 
     Super::EndPlay(EndPlayReason);
@@ -588,6 +602,11 @@ void AROPHUD::CreateViewModels()
     EquipmentViewModel = NewObject<UROPViewModelEquipment>(this);
     EquipmentViewModel->Initialize(InventoryViewModel);
     Register(UROPViewModelEquipment::StaticClass(), EquipmentViewModelName, EquipmentViewModel);
+    for (const UE::FieldNotification::FFieldId& FieldId : { UE::FieldNotification::FFieldId(UROPViewModelEquipment::FFieldNotificationClassDescriptor::SelectedSlotTag),
+                                                           UE::FieldNotification::FFieldId(UROPViewModelEquipment::FFieldNotificationClassDescriptor::Slots) })
+    {
+        EquipmentViewModel->AddFieldValueChangedDelegate(FieldId, INotifyFieldValueChanged::FFieldValueChangedDelegate::CreateUObject(this, &ThisClass::HandleEquipmentSelectionChanged));
+    }
     
     /* 재화 (컴포넌트 연결은 PlayerState가 정해질 때) */
     CurrencyViewModel = NewObject<UROPViewModelCurrency>(this);
@@ -698,6 +717,7 @@ void AROPHUD::ReleaseViewModels()
 
     if (EquipmentViewModel)
     {
+        EquipmentViewModel->RemoveAllFieldValueChangedDelegates(this);
         EquipmentViewModel->Deinitialize();
     }
     EquipmentViewModel = nullptr;
@@ -828,6 +848,7 @@ bool AROPHUD::OpenLegionArmExchange()
     /* 이미 떠 있으면 닫고 새로 연다 (이전에 띄운 쪽의 연결을 비운다) */
     CloseLegionArmExchange();
 
+    LegionArmExchangeViewModel->SetCharacterRoomView(EROPCharacterRoomView::LegionArm);
     PushUIScreen(LegionArmExchangeViewModel);
     LegionArmExchangeViewModel->OpenScreen(InventoryViewModel);
     return true;
@@ -968,7 +989,10 @@ bool AROPHUD::OpenWindow(FName WindowName)
     /* 창마다 화면 핸들(ViewModel)을 하나 만든다. 위젯이 들고 있고, 떠 있는 동안 화면 스택도 들고 있다 */
     UROPViewModelWindow* WindowViewModel = NewObject<UROPViewModelWindow>(this);
     WindowViewModel->OnCloseRequested.AddUObject(this, &ThisClass::CloseWindow);
+    /* 창에서 다른 창을 여는 요청도 ESC 메뉴와 같은 방식으로 처리한다 */
+    WindowViewModel->OnOpenWindowRequested.AddUObject(this, &ThisClass::OnGameMenuWindowRequested);
     WindowWidget->SetWindowViewModel(WindowViewModel);
+    WindowViewModel->SetCharacterRoomView(WindowWidget->GetCharacterRoomView());
 
     /* 아래 화면(ESC 메뉴)은 창이 떠 있는 동안 입력을 멈춘다 */
     PushUIScreen(WindowViewModel);
@@ -1064,6 +1088,7 @@ void AROPHUD::PushUIScreen(UROPViewModelUIScreen* Screen)
     RefreshUIInputMode();
     RefreshHUDHidden();
     RefreshInteractionViewModel();
+    RefreshCharacterRoom();
 }
 
 void AROPHUD::PopUIScreen(UROPViewModelUIScreen* Screen)
@@ -1101,6 +1126,121 @@ void AROPHUD::PopUIScreen(UROPViewModelUIScreen* Screen)
     RefreshUIInputMode();
     RefreshHUDHidden();
     RefreshInteractionViewModel();
+    RefreshCharacterRoom();
+}
+
+EROPCharacterRoomView AROPHUD::GetWantedCharacterRoomView() const
+{
+    for (int32 Index = OpenUIScreens.Num() - 1; Index >= 0; --Index)
+    {
+        if (OpenUIScreens[Index] && OpenUIScreens[Index]->GetCharacterRoomView() != EROPCharacterRoomView::None)
+        {
+            return OpenUIScreens[Index]->GetCharacterRoomView();
+        }
+    }
+    return EROPCharacterRoomView::None;
+}
+
+AROPCharacterRoom* AROPHUD::FindCharacterRoom() const
+{
+    const ULevel* RoomLevel = CharacterRoomStreaming ? CharacterRoomStreaming->GetLoadedLevel() : nullptr;
+    if (!RoomLevel)
+    {
+        return nullptr;
+    }
+
+    for (AActor* Actor : RoomLevel->Actors)
+    {
+        if (AROPCharacterRoom* Room = Cast<AROPCharacterRoom>(Actor))
+        {
+            return Room;
+        }
+    }
+    return nullptr;
+}
+
+void AROPHUD::DragCharacterRoom(float DragDistance)
+{
+    if (AROPCharacterRoom* CharacterRoom = FindCharacterRoom())
+    {
+        CharacterRoom->DragCharacter(DragDistance);
+    }
+}
+
+void AROPHUD::HandleEquipmentSelectionChanged(UObject* Object, UE::FieldNotification::FFieldId FieldId)
+{
+    RefreshCharacterRoomWeapon();
+}
+
+void AROPHUD::RefreshCharacterRoomWeapon()
+{
+    AROPCharacterRoom* CharacterRoom = GetWantedCharacterRoomView() == EROPCharacterRoomView::Equipment ? FindCharacterRoom() : nullptr;
+    const FGameplayTag SlotTag = EquipmentViewModel ? EquipmentViewModel->GetSelectedSlotTag() : FGameplayTag();
+
+    /* 무기 칸이 아니면 마지막에 고른 무기를 그대로 든다 (원작과 같다) */
+    if (CharacterRoom && SlotTag.MatchesTag(ROPGameplayTags::Item_EquipmentSlots_Weapons))
+    {
+        const UROPViewModelInventoryItem* Item = EquipmentViewModel->GetSlotItem(SlotTag);
+        CharacterRoom->SetSelectedWeapon(Item ? Item->GetItemId() : FPrimaryAssetId());
+    }
+}
+
+void AROPHUD::RefreshCharacterRoom()
+{
+    if (!CharacterRoomStreaming)
+    {
+        return;
+    }
+
+    AROPCharacterRoom* CharacterRoom = FindCharacterRoom();
+    const EROPCharacterRoomView View = GetWantedCharacterRoomView();
+    const bool bShow = View != EROPCharacterRoomView::None;
+    if (!bShow && CharacterRoom)
+    {
+        CharacterRoom->Hide();
+    }
+
+    /* 쓰지 않는 동안 방의 조명과 벽이 비용을 내지 않게 레벨째 숨긴다 */
+    CharacterRoomStreaming->SetShouldBeVisible(bShow);
+
+    const bool bRoomReady = bShow && CharacterRoom && CharacterRoomStreaming->IsLevelVisible();
+    if (bRoomReady)
+    {
+        RefreshCharacterRoomWeapon();
+        CharacterRoom->Show(GetOwningPlayerController(), View);
+    }
+
+    /* 메뉴 배경의 어두운 막은 방이 실제로 보일 때 걷는다 (준비되는 몇 프레임 동안은 막이 게임 화면을 가려 준다) */
+    if (ScreenFadeViewModel)
+    {
+        ScreenFadeViewModel->SetMenuDimHidden(bRoomReady);
+    }
+}
+
+void AROPHUD::LoadCharacterRoomLevel()
+{
+    if (CharacterRoomStreaming || CharacterRoomLevel.IsNull() || !GetWorld())
+    {
+        return;
+    }
+
+    ULevelStreamingDynamic::FLoadLevelInstanceParams Params(GetWorld(), CharacterRoomLevel.GetLongPackageName(), FTransform(CharacterRoomLocation));
+    Params.bInitiallyVisible = false;
+    Params.LevelStreamingCreatedCallback = [](ULevelStreaming* Streaming)
+    {
+        Streaming->bClientOnlyVisible = true;
+    };
+
+    bool bSuccess = false;
+    CharacterRoomStreaming = ULevelStreamingDynamic::LoadLevelInstance(Params, bSuccess);
+    if (!CharacterRoomStreaming || !bSuccess)
+    {
+        ROP_LOG(LogROPGame, Warning, TEXT("Could not load the character room level [%s]"), *CharacterRoomLevel.ToString());
+        return;
+    }
+
+    /* 화면을 연 뒤에 레벨이 보이게 되면 그때 방을 켠다 */
+    CharacterRoomStreaming->OnLevelShown.AddDynamic(this, &ThisClass::RefreshCharacterRoom);
 }
 
 bool AROPHUD::IsAnyUIScreenOpen() const
@@ -1357,7 +1497,8 @@ void AROPHUD::RefreshHUDHidden()
     const UAbilitySystemComponent* ASC = BoundASC.Get();
     const bool bDownedOrDead = ASC && (ASC->HasMatchingGameplayTag(ROPGameplayTags::State_Downed) || ASC->HasMatchingGameplayTag(ROPGameplayTags::State_Dead));
 
-    /* 처치 알림이 나오는 동안에는 전부 숨긴다 (원작 화면). 기절·사망·메뉴는 HUD 구역만 숨긴다 (파티원·소생 게이지는 남긴다) */
+    /* 처치 알림이 나오는 동안과 내 캐릭터를 크게 보여 주는 화면(장비 창, 리전 암)에서는 전부 숨긴다 (원작 화면).
+       기절·사망·메뉴는 HUD 구역만 숨긴다 (파티원·소생 게이지는 남긴다) */
     const bool bKillAlertPlaying = AlertKillViewModel && AlertKillViewModel->GetPlaying();
     const bool bShouldHide = bDownedOrDead || IsAnyUIScreenOpen() || bKillAlertPlaying;
     bHUDHidden = bShouldHide;
@@ -1370,7 +1511,7 @@ void AROPHUD::RefreshHUDHidden()
             HiddenFlags |= EROPHUDHiddenFlags::Regions;
         }
 
-        if (bKillAlertPlaying)
+        if (bKillAlertPlaying || GetWantedCharacterRoomView() != EROPCharacterRoomView::None)
         {
             HiddenFlags |= EROPHUDHiddenFlags::Extra;
         }
