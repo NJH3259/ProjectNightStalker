@@ -192,6 +192,10 @@ public:
     UFUNCTION(Exec)
     void ROPAddLegionGauge(float Amount = 0.f);
 
+    /* 내 무기를 넣거나 꺼낸다 (동작 없이 상태만 바꾼다) */
+    UFUNCTION(Exec)
+    void ROPToggleWeaponSheath();
+
     /* 아이템을 장착한다. 인벤토리에 없으면 하나 넣고, 그 아이템이 들어갈 수 있는 첫 번째 슬롯에 낀다 (있던 것은 해제).
        교체 화면이 아직 없는 장비(리전암)를 시험할 때 쓴다. 예 : ROPEquipItem DA_LegionArm_PuppetString */
     UFUNCTION(Exec)
@@ -221,6 +225,10 @@ public:
      */
     UFUNCTION(Exec)
     void ROPTestFx(const FString& SystemName, float Interval = 1.5f);
+    
+    /* 위젯 창을 연다 (BP_HUD의 WindowClasses에 등록한 이름). 예 : ROPOpenWindow LevelUp (강화 창) */
+    UFUNCTION(Exec)
+    void ROPOpenWindow(const FString& WindowName);
 
 private:
     /* 클라이언트면 명령을 서버로 넘기고 true를 반환한다 */

@@ -91,6 +91,12 @@ protected:
      */
     virtual void OnHandleEquipmentActorChanged(const FGameplayTag& SlotTag, const FPrimaryAssetId& ItemId, const UROPItemData* ItemData);
 
+    /* 무기를 넣거나 꺼냈을 때 (서버와 모든 클라이언트에서 불린다) */
+    void OnHandleWeaponSheathedChanged(bool bSheathed);
+
+    /* 지금 무기 상태에 맞는 ActionGroup을 적용한다 : 넣고 있으면 비무장 그룹, 아니면 든 무기의 그룹 (무기가 없으면 기본 그룹) */
+    void RefreshActionGroup();
+
     /**
      * 기절·사망한 동안 캐릭터 캡슐이 Pawn 채널을 무시하게 한다 (다른 플레이어·몬스터가 밟고 지나감, 시체가 길을 막지 않음).
      * 캡슐 콜리전 자체는 끄지 않는다 (바닥·벽 판정과 루트 모션 이동은 그대로).

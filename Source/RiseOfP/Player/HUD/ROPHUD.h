@@ -13,6 +13,8 @@
 #include <UI/Defines/ROPUIStructs.h>
 #include "ROPHUD.generated.h"
 
+class UROPGrowthUILayoutData;
+class UROPViewModelGrowth;
 class UROPViewModelItemAcquired;
 class UROPViewModelBossStatus;
 class UROPViewModelScreenFade;
@@ -527,6 +529,10 @@ private:
     UPROPERTY()
     TObjectPtr<UROPViewModelCurrency> CurrencyViewModel;
     
+    /* 강화 창 내용 (HUD와 같은 수명. 창을 닫아도 응답 대기가 이어진다) */
+    UPROPERTY()
+    TObjectPtr<UROPViewModelGrowth> GrowthViewModel;
+    
     /* 떠 있는 화면 (뜬 순서, 맨 뒤 = 맨 위 = 입력을 받는 화면) */
     UPROPERTY()
     TArray<TObjectPtr<UROPViewModelUIScreen>> OpenUIScreens;
@@ -712,6 +718,14 @@ protected:
     /* 위젯이 전역 컬렉션에서 재화 뷰모델을 찾을 때 쓰는 이름 (UROPWidgetProfileErgo::ViewModelName과 같아야 한다) */
     UPROPERTY(EditDefaultsOnly, Category = "UI|ViewModel")
     FName CurrencyViewModelName = TEXT("Currency");
+    
+    /* 위젯이 전역 컬렉션에서 강화 뷰모델을 찾을 때 쓰는 이름 (UROPWidgetGrowth::GrowthViewModelName과 같아야 한다) */
+    UPROPERTY(EditDefaultsOnly, Category = "UI|Growth")
+    FName GrowthViewModelName = TEXT("Growth");
+
+    /* 강화 창에 보일 스탯 이름·아이콘, 미리보기 줄 */
+    UPROPERTY(EditDefaultsOnly, Category = "UI|Growth")
+    TObjectPtr<UROPGrowthUILayoutData> GrowthLayoutData;
     
     /* 위젯이 전역 컬렉션에서 획득 알림 뷰모델을 찾을 때 쓰는 이름 (UROPWidgetItemAcquiredPopup::ViewModelName과 같아야 한다) */
     UPROPERTY(EditDefaultsOnly, Category = "UI|ViewModel")

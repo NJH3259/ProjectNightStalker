@@ -162,6 +162,10 @@ struct FROPItemProperty_SlotItem : public FROPItemProperty
     // 사용하는 동안 State.Action.Item에 더해 붙일 상태 태그 (예 : State.Action.Item.PulseCell). 비워 두면 붙이지 않는다
     UPROPERTY(EditDefaultsOnly, Category="Item", meta = (Categories = "State.Action.Item"))
     FGameplayTag UseStateTag;
+
+    // 캐릭터에 이 상태 태그가 하나라도 있으면 사용할 수 없다 (예 : 그라인더 = State.Peace)
+    UPROPERTY(EditDefaultsOnly, Category="Item", meta = (Categories = "State"))
+    FGameplayTagContainer UseBlockedTags;
     
 };
 

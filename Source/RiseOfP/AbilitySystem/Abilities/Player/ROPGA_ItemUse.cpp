@@ -254,6 +254,13 @@ const FROPItemProperty_SlotItem* UROPGA_ItemUse::FindUsableSlotItem(const FGamep
         return nullptr;
     }
 
+    /* 이 아이템을 쓸 수 없는 상태 (예 : 비무장 구역의 그라인더) */
+    const UAbilitySystemComponent* ASC = ActorInfo->AbilitySystemComponent.Get();
+    if (ASC && ASC->HasAnyMatchingGameplayTags(SlotItemProperty->UseBlockedTags))
+    {
+        return nullptr;
+    }
+
     return SlotItemProperty;
 }
 

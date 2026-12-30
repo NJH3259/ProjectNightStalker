@@ -23,12 +23,9 @@ void UROPWidgetWindow::NativeConstruct()
 {
     Super::NativeConstruct();
 
-    /* 뒤의 캐릭터를 끌어서 돌리는 창은 빈 곳에서도 마우스를 받아야 한다
-       (원작 위젯 값은 SelfHitTestInvisible이라 빈 곳을 누르면 클릭이 게임 뷰포트로 지나간다) */
-    if (CharacterRoomView != EROPCharacterRoomView::None)
-    {
-        SetVisibility(ESlateVisibility::Visible);
-    }
+    /* 빈 곳에서도 마우스를 받아야 한다
+      (기본값 SelfHitTestInvisible이면 빈 곳을 누를 때 클릭이 게임 뷰포트로 지나가 키보드 포커스를 빼앗긴다) */
+    SetVisibility(ESlateVisibility::Visible);
 
     /* 기본 탭 = BP Tabs. 실행 중 탭을 쓰는 하위 창은 Super 뒤에 SetRuntimeTabs로 바꾼다 */
     BindTabInputs();

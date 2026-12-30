@@ -99,6 +99,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_Falling);
     /* 착지 : 낙하 뒤 바닥에 닿았을 때의 착지 동작 (UROPGA_Land) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_Land);
+    /* 비무장 구역에서 무기 넣고 꺼내기 (UROPGA_Peace) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Peace);
     /* 보스방 입장 동작 (UROPGA_BossEntryWalk / UROPGA_BossEntryFollow. 서버가 발동시킨다) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_BossEntry);
     /* 보스 페이즈 전환 때 플레이어를 정해진 자리에 다시 세움 (UROPGA_BossPhaseReset. 서버가 발동시킨다) */
@@ -191,6 +193,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Dead);
     /* 몬스터 등장 중 (UROPGA_MonsterOpening 실행 중, ActivationOwnedTags) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Opening);
+    /* 비무장 구역(호텔 안)에 있는 동안. 구역 볼륨이 서버에서 GE로 붙이고, 무기를 넣고 전투 행동을 막는 기준이 된다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Peace);
 
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Monster_Fury);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Monster_Groggy);
@@ -369,6 +373,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_BossEntry);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_BossEntry_WallOpen);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_BossEntry_WalkerInside);
+    /* 무기를 넣고 꺼내는 몽타주에서 무기가 손에서 사라지거나 나타나는 시점의 노티파이 (UROPGA_Peace) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Peace_SwitchWeapon);
     /* 별바라기에서 고른 지역으로 출발 준비를 요청 (조작 중인 클라이언트 → 서버의 UROPGA_UseStargazer. Payload = FROPTravelDestinationId) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Stargazer_Depart);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Item);

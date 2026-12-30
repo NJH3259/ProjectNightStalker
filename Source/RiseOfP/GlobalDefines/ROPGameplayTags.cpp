@@ -77,6 +77,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_WirePulled, "Ability.Reaction.WirePulled");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_Falling, "Ability.Reaction.Falling");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_Land, "Ability.Reaction.Land");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Peace, "Ability.Peace");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_BossEntry, "Ability.Reaction.BossEntry");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_BossPhaseReset, "Ability.Reaction.BossPhaseReset");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_FallDamage, "Ability.Reaction.FallDamage");
@@ -134,6 +135,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(State_Downed_BeingRevived, "State.Downed.BeingRevived");
     UE_DEFINE_GAMEPLAY_TAG(State_Dead, "State.Dead");
     UE_DEFINE_GAMEPLAY_TAG(State_Opening, "State.Opening");
+    UE_DEFINE_GAMEPLAY_TAG(State_Peace, "State.Peace");
 
     UE_DEFINE_GAMEPLAY_TAG(State_Monster_Fury, "State.Monster.Fury");
     UE_DEFINE_GAMEPLAY_TAG(State_Monster_Groggy, "State.Monster.Groggy");
@@ -259,6 +261,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_BossEntry, "Event.Ability.BossEntry");
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_BossEntry_WallOpen, "Event.Ability.BossEntry.WallOpen");
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_BossEntry_WalkerInside, "Event.Ability.BossEntry.WalkerInside");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Ability_Peace_SwitchWeapon, "Event.Ability.Peace.SwitchWeapon");
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_Stargazer_Depart, "Event.Ability.Stargazer.Depart");
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_Item, "Event.Ability.Item");
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_Item_UseItem, "Event.Ability.Item.UseItem");

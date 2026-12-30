@@ -23,6 +23,7 @@
 #include <EngineUtils.h>
 
 #include <Item/Components/ROPInventoryManagerComponent.h>
+#include <Character/Components/ROPEquipmentActorComponent.h>
 #include <Item/Data/ROPItemData.h>
 #include <Item/Data/Property/ROPItemProperty.h>
 #include <Item/Subsystem/ROPItemSubsystem.h>
@@ -526,6 +527,21 @@ void AROPPlayerController::ROPDamageSelf(float Amount)
 #endif
 }
 
+void AROPPlayerController::ROPToggleWeaponSheath()
+{
+#if !UE_BUILD_SHIPPING
+    if (ForwardTestCommandToServer(TEXT("ROPToggleWeaponSheath")))
+    {
+        return;
+    }
+
+    if (UROPEquipmentActorComponent* EquipmentActorComponent = UROPGameplayFunctionLibrary::GetEquipmentActorComponent(GetPawn()))
+    {
+        EquipmentActorComponent->SetWeaponSheathed(!EquipmentActorComponent->IsWeaponSheathed());
+    }
+#endif
+}
+
 void AROPPlayerController::ROPDamageTarget(float Amount)
 {
 #if !UE_BUILD_SHIPPING
@@ -819,6 +835,16 @@ void AROPPlayerController::ROPTestFx(const FString& SystemName, float Interval)
     const float SafeInterval = Interval > 0.f ? FMath::Max(Interval, 0.2f) : 1.5f;
     GetWorldTimerManager().SetTimer(TestFxTimerHandle, this, &AROPPlayerController::SpawnTestFx, SafeInterval, true, 0.f);
     ClientMessage(FString::Printf(TEXT("ROPTestFx : %s every %.2f s (no name = stop)"), *TestFxSystem->GetName(), SafeInterval));
+#endif
+}
+
+void AROPPlayerController::ROPOpenWindow(const FString& WindowName)
+{
+#if !UE_BUILD_SHIPPING
+    if (AROPHUD* ROPHUD = GetHUD<AROPHUD>())
+    {
+        ROPHUD->OpenWindow(FName(*WindowName));
+    }
 #endif
 }
 

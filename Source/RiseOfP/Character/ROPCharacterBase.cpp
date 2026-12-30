@@ -10,6 +10,7 @@
 #include <Character/Components/ROPMaterialVaryingComponent.h>
 #include <Materials/MaterialInstanceDynamic.h>
 #include <Item/Data/ROPItemData.h>
+#include <FunctionLibrary/ROPGameplayFunctionLibrary.h>
 #include <GlobalDefines/ROPGameplayTags.h>
 #include <AbilitySystemComponent.h>
 #include <AbilitySystem/Attributes/ROPAttributeSetCommon.h>
@@ -84,6 +85,7 @@ void AROPCharacterBase::PostInitializeComponents()
         if (EquipmentActorComponent)
         {
             EquipmentActorComponent->OnEquipmentActorChanged.AddUObject(this, &ThisClass::OnHandleEquipmentActorChanged);
+            EquipmentActorComponent->OnWeaponSheathedChanged.AddUObject(this, &ThisClass::OnHandleWeaponSheathedChanged);
         }
     }
 }
@@ -493,15 +495,34 @@ UROPDefenseWindowComponent* AROPCharacterBase::GetDefenseWindowComponent() const
 }
 
 void AROPCharacterBase::OnHandleEquipmentActorChanged(const FGameplayTag& SlotTag, const FPrimaryAssetId& ItemId, const UROPItemData* ItemData)
-{
+{                 
     /* ActionGroup은 무기 묶음의 장비만 바꾼다 */
-    if (!ActionGroupComponent || !SlotTag.MatchesTagExact(ROPGameplayTags::Item_EquipmentSlots_Weapons))
+    if (SlotTag.MatchesTagExact(ROPGameplayTags::Item_EquipmentSlots_Weapons))
+    {
+        RefreshActionGroup();
+    }
+}
+
+void AROPCharacterBase::OnHandleWeaponSheathedChanged(bool bSheathed)
+{
+    RefreshActionGroup();
+}
+
+void AROPCharacterBase::RefreshActionGroup()
+{
+    if (!ActionGroupComponent || !EquipmentActorComponent)
     {
         return;
     }
 
+    if (EquipmentActorComponent->IsWeaponSheathed() && ActionGroupComponent->GetSheathedActionGroup())
+    {
+        ActionGroupComponent->SetActionGroup(ActionGroupComponent->GetSheathedActionGroup());
+        return;
+    }
+
     /* 무기가 없거나 Weapon 속성 / ActionGroup이 없으면 nullptr → 기본 그룹으로 돌아간다 */
-    const FROPItemProperty_Weapon* WeaponProperty = ItemData ? ItemData->GetItemProperty<FROPItemProperty_Weapon>() : nullptr;
+    const FROPItemProperty_Weapon* WeaponProperty = UROPGameplayFunctionLibrary::GetEquippedWeaponProperty(this);
     ActionGroupComponent->SetActionGroup(WeaponProperty ? WeaponProperty->ActionGroup.Get() : nullptr);
 }
 #pragma endregion

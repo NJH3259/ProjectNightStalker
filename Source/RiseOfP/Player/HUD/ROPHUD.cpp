@@ -63,6 +63,7 @@
 #include <UnrealClient.h>
 
 #include "AbilitySystem/Component/ROPAbilitySystemComponent.h"
+#include "UI/ViewModel/ROPViewModelGrowth.h"
 
 AROPHUD::AROPHUD()
 {
@@ -167,6 +168,10 @@ void AROPHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
     if (CurrencyViewModel)
     {
         CurrencyViewModel->UnbindCurrency();
+    }
+    if (GrowthViewModel)
+    {
+        GrowthViewModel->UnbindGrowth();
     }
     if (ItemAcquiredViewModel)
     {
@@ -615,6 +620,15 @@ void AROPHUD::CreateViewModels()
     CurrencyViewModel = NewObject<UROPViewModelCurrency>(this);
     Register(UROPViewModelCurrency::StaticClass(), CurrencyViewModelName, CurrencyViewModel);
     
+    /* 강화 창 (컴포넌트 연결은 PlayerState가 정해질 때) */
+    GrowthViewModel = NewObject<UROPViewModelGrowth>(this);
+    if (nullptr == GrowthLayoutData)
+    {
+        ROP_LOG(LogROPGame, Warning, TEXT("Growth layout data is not set (BP_HUD GrowthLayoutData)"));
+    }
+    GrowthViewModel->SetLayout(GrowthLayoutData);
+    Register(UROPViewModelGrowth::StaticClass(), GrowthViewModelName, GrowthViewModel);
+    
     /* 아이템 획득 알림 (컴포넌트 연결은 PlayerState가 정해질 때) */
     ItemAcquiredViewModel = NewObject<UROPViewModelItemAcquired>(this);
     Register(UROPViewModelItemAcquired::StaticClass(), ItemAcquiredViewModelName, ItemAcquiredViewModel);
@@ -678,6 +692,7 @@ void AROPHUD::ReleaseViewModels()
                                                         QuickSlotViewModel,
                                                         EquipmentViewModel,
                                                         CurrencyViewModel,
+                                                        GrowthViewModel,
                                                         ItemAcquiredViewModel,
                                                         BossStatusViewModel,
                                                         ScreenFadeViewModel,
@@ -726,6 +741,7 @@ void AROPHUD::ReleaseViewModels()
     EquipmentViewModel = nullptr;
 
     CurrencyViewModel = nullptr;
+    GrowthViewModel = nullptr;
     ItemAcquiredViewModel = nullptr;
     BossStatusViewModel = nullptr;
     if (AlertKillViewModel)
@@ -1381,6 +1397,16 @@ void AROPHUD::OnPlayerStateChanged(APlayerState* PrevState, APlayerState* Curren
     
     const IAbilitySystemInterface* ASI = Cast<IAbilitySystemInterface>(CurrentState);
     UAbilitySystemComponent* ASC = ASI ? ASI->GetAbilitySystemComponent() : nullptr;
+    
+    /* 강화 : PlayerState의 강화·재화 컴포넌트와 ASC에 연결 (없으면 해제) */
+    if (GrowthViewModel)
+    {
+        const AROPPlayerState* ROPPlayerState = Cast<AROPPlayerState>(CurrentState);
+        GrowthViewModel->BindGrowth(
+            ROPPlayerState ? ROPPlayerState->GetGrowthManagerComponent() : nullptr,
+            ROPPlayerState ? ROPPlayerState->GetCurrencyManagerComponent() : nullptr,
+            ASC);
+    }
     
     /* 획득 알림 : PlayerState의 인벤토리 컴포넌트에 연결 (없으면 해제) */
     if (ItemAcquiredViewModel)

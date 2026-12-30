@@ -36,6 +36,9 @@ UROPGA_PlayerComboAttack::UROPGA_PlayerComboAttack()
 
     /* 리전암 몽타주의 공격 구간에서도 끊고 시작한다 (리전암도 State.UseAbility.Attack을 붙이므로 통과 태그는 부모의 것으로 된다) */
     CancelAbilitiesWithTag.AddTag(ROPGameplayTags::Ability_Action_Attack_LegionArm);
+
+    /* 비무장 구역에서는 공격할 수 없다. 이 클래스를 상속하는 페이블아츠 / 리전암도 함께 막힌다 */
+    ActivationBlockedTags.AddTag(ROPGameplayTags::State_Peace);
 }
 
 void UROPGA_PlayerComboAttack::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
@@ -98,6 +101,13 @@ void UROPGA_PlayerComboAttack::ClearReservedInput()
 
 void UROPGA_PlayerComboAttack::HandleInputPressed(const FGameplayTag& InputTag)
 {
+    /* 공격하면서 비무장 구역에 들어왔으면 지금 동작까지만 하고 더 이어 가지 않는다 */
+    const UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
+    if (ASC && ASC->HasMatchingGameplayTag(ROPGameplayTags::State_Peace))
+    {
+        return;
+    }
+
     /* 현재 동작에 이 입력으로 넘어가는 연결이 없으면 무시 */
     const FROPComboLink* Link = FindPressLink(InputTag);
     if (!Link)
