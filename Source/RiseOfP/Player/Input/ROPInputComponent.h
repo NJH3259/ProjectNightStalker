@@ -8,6 +8,9 @@
 #include <Player/Input/ROPInputConfig.h>
 #include "ROPInputComponent.generated.h"
 
+/* 바인딩된 입력 설정 목록이 바뀜 (입력 설정 바인딩·해제 직후) */
+DECLARE_MULTICAST_DELEGATE(FROPOnBoundInputConfigsChanged);
+
 /**
  * 
  */
@@ -18,13 +21,34 @@ class RISEOFP_API UROPInputComponent : public UEnhancedInputComponent
 	
 public:
     template<class UserClass>
-    void BindingInputConfig(const UROPInputConfig* InInputConfig,
+    void BindingInputConfig(UROPInputConfig* InInputConfig,
                             UserClass* InContextObject,
                             const FROPInputBindFunctions<UserClass>& InNativeInputBindFunctions,
                             const FROPInputBindFunctions<UserClass>& InAbilityInputBindFunctions,
                             TArray<uint32>& OutBindingHandles);
 
     void UnbindingInputMapping(const UROPInputConfig* InInputConfig, const TArray<uint32>& InBindingHandles);
+
+public:
+    /**
+     * 지금 바인딩된 입력 설정들에서 입력 태그(Input.Native.* / Input.Ability.*)에 연결된 입력 액션을 찾는다.
+     * 같은 태그가 여러 설정에 있으면 MappingPriority가 높은 설정(실제 입력이 우선하는 쪽)을 먼저 본다. 없으면 nullptr.
+     */
+    const UInputAction* FindInputActionByTag(const FGameplayTag& InputTag) const;
+
+    /**
+     * 입력 태그의 입력 액션에 지금 매핑된 키 (Enhanced Input 기준, 키 설정 변경 반영).
+     * bGamepad = false면 키보드·마우스 키, true면 패드 키 중 첫 번째. 없으면 EKeys::Invalid.
+     */
+    UFUNCTION(BlueprintCallable, Category = "Input")
+    FKey FindMappedKey(FGameplayTag InputTag, bool bGamepad = false) const;
+
+    /**
+     * 입력 설정을 바인딩·해제한 직후 (FindMappedKey 결과가 바뀔 수 있음).
+     * 키 안내 문구처럼 매핑된 키를 표시하는 쪽이 다시 그릴 때 쓴다
+     * (예: 셀프 소생 입력이 복제된 State.Downed.Settled 태그보다 늦게 바인딩되는 클라이언트)
+     */
+    FROPOnBoundInputConfigsChanged OnBoundInputConfigsChanged;
 
 private:
     template<class UserClass>
@@ -39,6 +63,11 @@ private:
         const FROPInputBindFunctions<UserClass>& InBindFunctions,
         const ETriggerEvent InTriggerEvent,
         const FGameplayTag& InInputTag);
+
+private:
+    /* 지금 바인딩된 입력 설정 (BindingInputConfig에서 추가, UnbindingInputMapping에서 제거) */
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UROPInputConfig>> BoundInputConfigs;
 };
 
 /*
@@ -47,7 +76,7 @@ private:
 */
 template<class UserClass>
 void UROPInputComponent::BindingInputConfig(
-    const UROPInputConfig* InInputConfig,
+    UROPInputConfig* InInputConfig,
     UserClass* InContextObject,
     const FROPInputBindFunctions<UserClass>& InNativeInputBindFunctions,
     const FROPInputBindFunctions<UserClass>& InAbilityInputBindFunctions,
@@ -68,6 +97,9 @@ void UROPInputComponent::BindingInputConfig(
     /* Input Mapping Context 추가 */
     InputLocalSubsystem->AddMappingContext(InInputConfig->MappingContext, static_cast<int32>(InInputConfig->MappingPriority));
 
+    /* 바인딩된 설정 기록 (태그 → 입력 액션·키 조회용) */
+    BoundInputConfigs.AddUnique(InInputConfig);
+
     //Native Input Actions Binding
     BindInputFunctions(InContextObject,
         InInputConfig->NativeInputActions,
@@ -79,6 +111,8 @@ void UROPInputComponent::BindingInputConfig(
         InInputConfig->AbilityInputActions,
         InAbilityInputBindFunctions,
         OutBindingHandles);
+
+    OnBoundInputConfigsChanged.Broadcast();
 }
 
 template<class UserClass>
