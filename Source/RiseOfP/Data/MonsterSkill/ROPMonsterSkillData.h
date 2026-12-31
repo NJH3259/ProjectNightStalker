@@ -41,6 +41,12 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skill")
     FName ActionName;
 
+    /* 시작 동작 몽타주를 이 섹션부터 재생한다 (원작 _start_section, 예: Start). 비우면 처음부터.
+       몽타주 앞부분에 소리와 FX가 없는 준비 자세가 들어 있는 스킬은 이 값으로 건너뛴다.
+       콤보 연결로 넘어온 동작에는 쓰지 않는다 (연결의 StartSection을 쓴다) */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skill")
+    FName StartSection;
+
     /* 사용 가능 거리(cm, 수평) 최소 / 최대 (원작 _skill_dist_min / max). 최대 0이면 제한 없음 */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Range", meta = (ClampMin = "0"))
     float DistanceMin = 0.f;

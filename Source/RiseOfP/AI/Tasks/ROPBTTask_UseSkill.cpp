@@ -7,6 +7,7 @@
 #include <AbilitySystemGlobals.h>
 #include <BehaviorTree/BehaviorTreeComponent.h>
 #include <BehaviorTree/BlackboardComponent.h>
+#include <BehaviorTree/Blackboard/BlackboardKeyType_Bool.h>
 #include <BehaviorTree/Blackboard/BlackboardKeyType_Object.h>
 
 #include <AbilitySystem/Abilities/Monster/ROPGA_MonsterComboAttack.h>
@@ -121,6 +122,16 @@ void UROPBTTask_UseSkill::TickTask(UBehaviorTreeComponent& OwnerComp, uint8* Nod
     /* 어빌리티(콤보 포함)가 끝나면 성공 */
     if (!IsAbilityActive(Memory->ASC.Get(), Memory->AbilityHandle))
     {
+        // 종료 처리를 사용하는 블랙보드에만 콤보 전체의 종료를 알린다.
+        if (UBlackboardComponent* BB = OwnerComp.GetBlackboardComponent())
+        {
+            const FBlackboard::FKey KeyID = BB->GetKeyID(BBKey::SkillFinishedKey);
+            if (BB->IsValidKey(KeyID) && BB->GetKeyType(KeyID) == UBlackboardKeyType_Bool::StaticClass())
+            {
+                BB->SetValueAsBool(BBKey::SkillFinishedKey, true);
+            }
+        }
+
         FinishLatentTask(OwnerComp, EBTNodeResult::Succeeded);
     }
 }

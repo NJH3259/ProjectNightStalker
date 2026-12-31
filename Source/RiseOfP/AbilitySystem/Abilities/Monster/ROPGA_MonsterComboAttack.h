@@ -55,6 +55,9 @@ protected:
     /* 이벤트 데이터의 스킬 데이터의 동작 이름 */
     virtual FName ResolveStartAction(const FGameplayEventData* TriggerEventData, const FROPComboData& ComboData, const FGameplayTagContainer& OwnerTags) const override;
 
+    /* 이벤트 데이터의 스킬 데이터의 시작 섹션. 몽타주에 없는 섹션이면 경고를 남기고 처음부터 재생한다 */
+    virtual FName ResolveStartSection(const FGameplayEventData* TriggerEventData, const FName& StartAction) const override;
+
     /* 연결 구간이 열림 → 조건이 맞는 첫 연결로 넘긴다 */
     virtual void OnInputWindowOpened(const FGameplayTag& WindowTag) override;
 

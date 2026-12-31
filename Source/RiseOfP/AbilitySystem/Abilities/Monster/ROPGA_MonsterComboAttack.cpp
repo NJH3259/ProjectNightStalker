@@ -3,6 +3,7 @@
 
 #include "ROPGA_MonsterComboAttack.h"
 #include <Engine/World.h>
+#include <Animation/AnimMontage.h>
 #include <AbilitySystemGlobals.h>
 #include <AbilitySystemComponent.h>
 #include <MotionWarpingComponent.h>
@@ -98,6 +99,25 @@ FName UROPGA_MonsterComboAttack::ResolveStartAction(const FGameplayEventData* Tr
     }
 
     return StartAction;
+}
+
+FName UROPGA_MonsterComboAttack::ResolveStartSection(const FGameplayEventData* TriggerEventData, const FName& StartAction) const
+{
+    const UROPMonsterSkillData* Skill = TriggerEventData ? Cast<UROPMonsterSkillData>(TriggerEventData->OptionalObject.Get()) : nullptr;
+    if (!Skill || Skill->StartSection.IsNone())
+    {
+        return NAME_None;
+    }
+
+    const UAnimMontage* Montage = FindActionMontage(StartAction);
+    if (Montage && !Montage->IsValidSectionName(Skill->StartSection))
+    {
+        UE_LOG(LogROPAbility, Warning, TEXT("[%s] Monster combo : section '%s' not found in %s, playing from the beginning"),
+            *GetNameSafe(Skill), *Skill->StartSection.ToString(), *GetNameSafe(Montage));
+        return NAME_None;
+    }
+
+    return Skill->StartSection;
 }
 
 void UROPGA_MonsterComboAttack::OnInputWindowOpened(const FGameplayTag& WindowTag)
