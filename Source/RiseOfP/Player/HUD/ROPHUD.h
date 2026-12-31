@@ -143,6 +143,9 @@ public:
     bool IsListMenuOpen() const;
 
     UROPViewModelListMenu* GetListMenuViewModel() const { return ListMenuViewModel; }
+    
+    /* 화면 암전 뷰모델. 메뉴를 띄운 쪽이 메뉴 배경의 어두운 막을 잠시 걷을 때 쓴다 (SetMenuDimHidden) */
+    UROPViewModelScreenFade* GetScreenFadeViewModel() const { return ScreenFadeViewModel; }
 #pragma endregion
 
 #pragma region [Travel Screen]

@@ -202,7 +202,7 @@ void AROPProjectileBase::BeginServer()
         SetReplicates(true);
     }
 
-    const float LifeTime = FMath::Max(ProjectileData->LifeTime, 0.01f);
+    const float LifeTime = FMath::Max(ResolveLifeTime(), 0.01f);
     GetWorldTimerManager().SetTimer(LifeTimerHandle, this, &ThisClass::OnLifeTimeEnd, LifeTime, false);
 
     PrevTransform = GetActorTransform();
@@ -225,6 +225,26 @@ void AROPProjectileBase::BeginServer()
         UE_LOG(LogROPAbility, Log, TEXT("Projectile Spawn : %s (Data : %s, LifeTime : %.2f, Location : %s, Yaw : %.1f)"),
             *GetNameSafe(Attacker.Get()), *GetNameSafe(ProjectileData), LifeTime, *GetActorLocation().ToCompactString(), GetActorRotation().Yaw);
     }
+}
+
+float AROPProjectileBase::ResolveLifeTime() const
+{
+    if (false == ProjectileData->bUseLifeTimeBySide)
+    {
+        return ProjectileData->LifeTime;
+    }
+
+    // 공격자나 대상이 없으면 정면으로 봄
+    const AActor* AttackerActor = Attacker.Get();
+    const AActor* Target = FindMoveTarget();
+    if (nullptr == AttackerActor || nullptr == Target)
+    {
+        return ProjectileData->LifeTimeBySide.Front;
+    }
+
+    const FVector ToTarget = Target->GetActorLocation() - AttackerActor->GetActorLocation();
+    const double TargetYaw = FMath::FindDeltaAngleDegrees(AttackerActor->GetActorRotation().Yaw, ToTarget.Rotation().Yaw);
+    return ProjectileData->LifeTimeBySide.Select(TargetYaw);
 }
 
 void AROPProjectileBase::CreateEffect()

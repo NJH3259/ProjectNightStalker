@@ -370,6 +370,9 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Stargazer_Close);
     /* 리전 암 교체 요청 (조작 중인 클라이언트 → 서버의 UROPGA_UseLegionArmMachine. Payload = FROPLegionArmExchangePayload) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_LegionArmMachine_Exchange);
+    /* NPC 상호작용에 대한 연출을 위한 태그 (플레이어 몽타주 재생용) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_NPC_StartAction);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_NPC_EndAction);
     /* 보스방 입장 : 통과 몽타주의 노티파이(Gameplay Event (ROP))가 보낸다 → 서버의 통과 Ability가 받아 막에 알린다.
        WallOpen = 손이 막에 닿는 순간, WalkerInside = 안쪽에 들어선 순간 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_BossEntry);

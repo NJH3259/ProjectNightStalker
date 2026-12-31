@@ -72,6 +72,9 @@ private:
     // 서버 : 수명, 틱, 이동 시작
     void BeginServer();
 
+    // 서버 : 이 투사체의 수명 -> 방향별 수명을 쓰면 공격자 기준 대상 방향으로 고름
+    float ResolveLifeTime() const;
+
     // 이펙트 (데디케이티드 서버에는 없음)
     void CreateEffect();
     void RemoveEffect();
