@@ -8,6 +8,7 @@
 #include <FunctionLibrary/ROPGameplayFunctionLibrary.h>
 #include <GlobalDefines/ROPGameplayTags.h>
 #include <GlobalDefines/ROPLogDefines.h>
+#include <AbilitySystemComponent.h>
 
 UROPGA_TalkToNPC::UROPGA_TalkToNPC()
 {
@@ -27,6 +28,8 @@ void UROPGA_TalkToNPC::OnInteract(AActor* Target, const FGameplayEventData& Even
     UE_LOG(LogROPAbility, Log, TEXT("[%s] NPC talk : Player[%s] NPC[%s]"),
         HasAuthority(&CurrentActivationInfo) ? TEXT("SERVER") : TEXT("CLIENT"), *GetNameSafe(GetAvatarActorFromActorInfo()), *GetNameSafe(Target));
 
+    BindReactionTag();
+    
     /* 메뉴는 말을 건 사람 화면에만 뜬다. 서버(원격 플레이어)는 클라이언트가 끝낼 때까지 실행 중인 채로 둔다 */
     if (IsLocallyControlled() && !OpenMenu())
     {
@@ -38,6 +41,8 @@ void UROPGA_TalkToNPC::EndAbility(const FGameplayAbilitySpecHandle Handle, const
 {
     if (IsEndAbilityValid(Handle, ActorInfo))
     {
+        UnbindReactionTag();
+        
         /* 취소(끊김)로 끝나도 메뉴와 창이 남지 않게 한다 */
         CloseMenu();
 
@@ -135,6 +140,42 @@ void UROPGA_TalkToNPC::FinishTalk()
     if (IsActive())
     {
         EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
+    }
+}
+#pragma endregion
+
+#pragma region [Interrupt]
+void UROPGA_TalkToNPC::BindReactionTag()
+{
+    UnbindReactionTag();
+
+    if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
+    {
+        /* 부모 태그라서 State.Reaction.* 중 무엇이 붙어도 불린다 */
+        ReactionTagHandle = ASC->RegisterGameplayTagEvent(ROPGameplayTags::State_Reaction, EGameplayTagEventType::NewOrRemoved)
+            .AddUObject(this, &ThisClass::HandleReactionTagChanged);
+    }
+}
+
+void UROPGA_TalkToNPC::UnbindReactionTag()
+{
+    if (!ReactionTagHandle.IsValid())
+    {
+        return;
+    }
+
+    if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
+    {
+        ASC->RegisterGameplayTagEvent(ROPGameplayTags::State_Reaction, EGameplayTagEventType::NewOrRemoved).Remove(ReactionTagHandle);
+    }
+    ReactionTagHandle.Reset();
+}
+
+void UROPGA_TalkToNPC::HandleReactionTagChanged(const FGameplayTag Tag, int32 NewCount)
+{
+    if (NewCount > 0 && IsActive())
+    {
+        CancelAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true);
     }
 }
 #pragma endregion

@@ -45,6 +45,16 @@ private:
     /* 대화를 끝낸다 (조작 중인 머신) */
     void FinishTalk();
 #pragma endregion
+    
+#pragma region [Interrupt]
+private:
+    /* 대화 중 피격·낙하 등 반응 상태가 되면 대화를 끊는다 (조작 중인 머신과 서버가 각자 감시) */
+    void BindReactionTag();
+    void UnbindReactionTag();
+    void HandleReactionTagChanged(const FGameplayTag Tag, int32 NewCount);
+
+    FDelegateHandle ReactionTagHandle;
+#pragma endregion
 
 #pragma region [Member Variables]
 protected:
