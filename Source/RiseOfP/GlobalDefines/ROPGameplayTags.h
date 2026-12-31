@@ -74,6 +74,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Interact_NPC);
     /* 아이템 줍기 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Interact_ItemPickup);
+    /* 보물 상자 열기 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Interact_TreasureChest);
     /* 보스방 입구의 막에 상호작용 (UROPGA_EnterBossGate) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Action_Interact_BossGate);
     /* 몬스터 등장(UROPGA_MonsterOpening) */

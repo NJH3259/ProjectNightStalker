@@ -7,6 +7,7 @@
 
 // 전방 선언
 class UNiagaraSystem;
+class USoundBase;
 
 // 투사체 판정 시점 (직격/겹침/주기는 그 투사체를 만들 때 추가)
 UENUM(BlueprintType)
@@ -237,4 +238,23 @@ public:
     // 이펙트 User 값 (이름은 "User." 없이)
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect")
     TMap<FName, float> EffectFloatParameters;
+
+    // 터질 때 그 자리에 한 번 재생하는 이펙트 (공격자가 죽어서 제거될 때는 재생하지 않음)
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect")
+    TObjectPtr<UNiagaraSystem> ExplodeEffect;
+
+    // 터질 때 이펙트 User 값 (이름은 "User." 없이)
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effect")
+    TMap<FName, float> ExplodeEffectFloatParameters;
+
+    // 투사체에 붙어서 나는 소리 -> 터지거나 제거되면 꺼짐
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sound")
+    TObjectPtr<USoundBase> MoveSound;
+
+    // 터질 때 그 자리에서 한 번 나는 소리 (공격자가 죽어서 제거될 때는 재생하지 않음)
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sound")
+    TObjectPtr<USoundBase> ExplodeSound;
+
+    // 클라이언트에 보여 주거나 들려줄 것이 있는지 -> 있으면 복제
+    bool HasPresentation() const { return Effect || ExplodeEffect || MoveSound || ExplodeSound; }
 };
