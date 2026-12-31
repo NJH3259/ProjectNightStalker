@@ -59,6 +59,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Ability_Action_Interact_LegionArmMachine, "Ability.Action.Interact.LegionArmMachine");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Action_Interact_NPC, "Ability.Action.Interact.NPC");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Action_Interact_ItemPickup, "Ability.Action.Interact.ItemPickup");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Action_Interact_TreasureChest, "Ability.Action.Interact.TreasureChest");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Action_Interact_BossGate, "Ability.Action.Interact.BossGate");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Action_MonsterOpening, "Ability.Action.MonsterOpening");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Action_Item, "Ability.Action.Item");
@@ -268,6 +269,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_Stargazer_Depart, "Event.Ability.Stargazer.Depart");
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_Item, "Event.Ability.Item");
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_Item_UseItem, "Event.Ability.Item.UseItem");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Ability_TreasureChest_Open, "Event.Ability.TreasureChest.Open");
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_Projectile_Fire, "Event.Ability.Projectile.Fire");
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_LegionArm_LaunchWire, "Event.Ability.LegionArm.LaunchWire");
     UE_DEFINE_GAMEPLAY_TAG(Event_Ability_LegionArm_WireFly, "Event.Ability.LegionArm.WireFly");
@@ -284,6 +286,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Event_Interact_Stargazer, "Event.Interact.Stargazer");
     UE_DEFINE_GAMEPLAY_TAG(Event_Interact_Stargazer_CancelDeparture, "Event.Interact.Stargazer.CancelDeparture");
     UE_DEFINE_GAMEPLAY_TAG(Event_Interact_ItemPickup, "Event.Interact.ItemPickup");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Interact_TreasureChest, "Event.Interact.TreasureChest");
     UE_DEFINE_GAMEPLAY_TAG(Event_Interact_LegionArmMachine, "Event.Interact.LegionArmMachine");
     UE_DEFINE_GAMEPLAY_TAG(Event_Interact_NPC, "Event.Interact.NPC");
     UE_DEFINE_GAMEPLAY_TAG(Event_Interact_BossGate, "Event.Interact.BossGate");

@@ -386,6 +386,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Stargazer_Depart);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Item);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Item_UseItem);
+    /* 보물 상자 : 여는 몽타주에서 뚜껑이 열리는 시점 (노티파이가 보낸다) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_TreasureChest_Open);
     /* 투사체 발사 (UROPAnimNotify_FireProjectile, 서버) : OptionalObject = 보낸 노티파이, OptionalObject2 = 메시 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Ability_Projectile_Fire);
     /* 퍼펫 스트링이 줄을 쏘는 순간 (발사 몽타주의 Gameplay Event 노티파이). UROPGA_PuppetString이 받는다 */
@@ -412,6 +414,8 @@ namespace ROPGameplayTags
     /* 출발 준비 중 : 시작한 플레이어가 별바라기를 다시 사용하면 출발을 취소한다 (하위 태그라 같은 사용 Ability가 발동한다) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Interact_Stargazer_CancelDeparture);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Interact_ItemPickup);
+    /* 보물 상자 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Interact_TreasureChest);
     /* 리전 암 공작 기계(AROPLegionArmMachine)를 사용한다 */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Interact_LegionArmMachine);
     /* NPC에게 말을 건다 */
