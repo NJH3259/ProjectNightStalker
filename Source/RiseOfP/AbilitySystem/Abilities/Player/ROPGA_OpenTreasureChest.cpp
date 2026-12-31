@@ -7,6 +7,12 @@
 #include <GlobalDefines/ROPLogDefines.h>
 #include <LevelObject/TreasureChest/ROPTreasureChest.h>
 
+#include <MotionWarpingComponent.h>
+#include <Character/ROPCharacterBase.h>
+#include <FunctionLibrary/ROPGameplayFunctionLibrary.h>
+
+class UMotionWarpingComponent;
+
 UROPGA_OpenTreasureChest::UROPGA_OpenTreasureChest()
 {
     FAbilityTriggerData TriggerData;
@@ -50,6 +56,8 @@ void UROPGA_OpenTreasureChest::OnInteract(AActor* Target, const FGameplayEventDa
         EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
         return;
     }
+    
+    BeginMoveToStand(Cast<AROPTreasureChest>(Target));
 
     MontageTask->OnBlendOut.AddDynamic(this, &ThisClass::OnOpenMontageFinished);
     MontageTask->OnCompleted.AddDynamic(this, &ThisClass::OnOpenMontageFinished);
@@ -60,6 +68,11 @@ void UROPGA_OpenTreasureChest::OnInteract(AActor* Target, const FGameplayEventDa
 
 void UROPGA_OpenTreasureChest::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
 {
+    if (IsEndAbilityValid(Handle, ActorInfo))
+    {
+        EndMoveToStand();
+    }
+    
     /* 대상 정보가 Super에서 지워지기 전에 처리한다 */
     if (IsEndAbilityValid(Handle, ActorInfo) && HasAuthority(&ActivationInfo))
     {
@@ -117,4 +130,54 @@ void UROPGA_OpenTreasureChest::OpenChest()
     {
         bChestOpened = Chest->TryOpen(GetAvatarActorFromActorInfo());
     }
+}
+
+void UROPGA_OpenTreasureChest::BeginMoveToStand(AROPTreasureChest* Chest)
+{
+    AROPCharacterBase* AvatarCharacter = Cast<AROPCharacterBase>(GetAvatarActorFromActorInfo());
+    UMotionWarpingComponent* MotionWarpingComp = UROPGameplayFunctionLibrary::GetMotionWarpingComponent(AvatarCharacter);
+    if (!Chest || !AvatarCharacter || !MotionWarpingComp || bMovingToStand)
+    {
+        return;
+    }
+
+    const FTransform StandTransform = Chest->GetStandTransform();
+    MotionWarpingComp->AddOrUpdateWarpTargetFromLocationAndRotation(StandWarpTargetName, StandTransform.GetLocation(), StandTransform.Rotator());
+
+    /* 손이 뚜껑에 닿는 자리는 캡슐이 상자와 겹치므로, 여는 동안 상자에 막히지 않게 한다 */
+    if (UPrimitiveComponent* AvatarRoot = Cast<UPrimitiveComponent>(AvatarCharacter->GetRootComponent()))
+    {
+        AvatarRoot->IgnoreActorWhenMoving(Chest, true);
+    }
+    AvatarCharacter->PushMoveCollisionDisable(PassThroughSourceId);
+
+    bMovingToStand = true;
+}
+
+void UROPGA_OpenTreasureChest::EndMoveToStand()
+{
+    if (!bMovingToStand)
+    {
+        return;
+    }
+    bMovingToStand = false;
+
+    AROPCharacterBase* AvatarCharacter = Cast<AROPCharacterBase>(GetAvatarActorFromActorInfo());
+    if (!AvatarCharacter)
+    {
+        return;
+    }
+
+    if (UMotionWarpingComponent* MotionWarpingComp = UROPGameplayFunctionLibrary::GetMotionWarpingComponent(AvatarCharacter))
+    {
+        MotionWarpingComp->RemoveWarpTarget(StandWarpTargetName);
+    }
+
+    UPrimitiveComponent* AvatarRoot = Cast<UPrimitiveComponent>(AvatarCharacter->GetRootComponent());
+    AActor* Chest = GetInteractTarget();
+    if (AvatarRoot && Chest)
+    {
+        AvatarRoot->IgnoreActorWhenMoving(Chest, false);
+    }
+    AvatarCharacter->PopMoveCollisionDisable(PassThroughSourceId);
 }

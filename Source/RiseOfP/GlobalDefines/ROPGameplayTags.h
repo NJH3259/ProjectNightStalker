@@ -109,6 +109,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_BossEntry);
     /* 보스 페이즈 전환 때 플레이어를 정해진 자리에 다시 세움 (UROPGA_BossPhaseReset. 서버가 발동시킨다) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_BossPhaseReset);
+    /* 맵 이동 연출 : 앉으며 사라짐 / 나타나며 일어섬 (UROPGA_TravelDeparture / UROPGA_TravelArrival. 서버가 발동시킨다) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_Travel);
     /* 낙하 피해 : 착지·낙사 때 서버가 피해를 계산해 적용 (UROPGA_FallDamage, 서버 전용) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Reaction_FallDamage);
 #pragma endregion
@@ -155,6 +157,8 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_BossEntry);
     /* 보스 페이즈 전환으로 자리에 다시 서는 중 (화면이 검은 동안. 이동·행동 불가) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_BossPhaseReset);
+    /* 맵 이동 연출 중 (출발·도착). HUD가 숨는다 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_Travel);
     /* 일어나는 중 : 소생되어 일어나는 몽타주 동안 (UROPGA_Revived) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Reaction_GettingUp);
     /* 피격 반응 동작 중 */
@@ -351,6 +355,10 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_BossEntry_Follow);
     /* 보스 페이즈 전환 : 이 자리에 다시 서라 (서버 게임모드 → 각 플레이어. OptionalObject = 설 자리 컴포넌트) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_BossPhaseReset);
+    /* 맵 이동 연출 시작 (서버 → 각 플레이어). Depart = 떠나기 전 앉으며 사라짐, Arrive = 도착해서 나타나며 일어섬 */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Travel);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Travel_Depart);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Travel_Arrive);
     /* 공격이 맞고 데미지가 확정됨 (서버) → 피격 리액션 Ability 발동. ContextHandle = 피격 모션·방향·시간 (FROPGameplayEffectContext) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Character_Hit);
     /* 퍼펫 스트링에 맞아 끌려온다 (서버). Instigator = 당기는 캐릭터, OptionalObject = 퍼펫 스트링 액터. UROPGA_WirePulled가 받는다 */

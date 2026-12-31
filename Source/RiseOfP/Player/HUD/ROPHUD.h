@@ -342,10 +342,16 @@ private:
     /* 기절·사망 태그 변경 → HUD 구역 숨김·표시 */
     void OnDownedOrDeadTagChanged(const FGameplayTag Tag, int32 NewCount);
 
+    /* 맵 이동 연출(State.Reaction.Travel) 태그 변경 → 떠 있던 화면을 닫고 HUD를 숨긴다 */
+    void OnTravelTagChanged(const FGameplayTag Tag, int32 NewCount);
+
     /* HUD 구역 숨김 판정 : 기절·사망이거나 목록 메뉴가 떠 있으면 숨기고 아니면 보인다 */
     void RefreshHUDHidden();
 
 public:
+    /* 컨트롤러의 맵 도착 상태(가림막, 등장 대기)를 화면에 반영한다. 컨트롤러가 상태를 바꿀 때 부른다 */
+    void RefreshTravelArrival();
+
     /* HUD 구역을 숨긴 상태인지 (기절·사망, 화면을 덮는 UI). 머리 위 체력바도 이 동안 숨는다 */
     bool IsHUDHidden() const { return bHUDHidden; }
 #pragma endregion
@@ -652,6 +658,7 @@ private:
     /* State.Downed / State.Dead 태그 이벤트 핸들 */
     FDelegateHandle DownedTagHandle;
     FDelegateHandle DeadTagHandle;
+    FDelegateHandle TravelTagHandle;
 
 protected:
     /* 메인 HUD 위젯 클래스 */

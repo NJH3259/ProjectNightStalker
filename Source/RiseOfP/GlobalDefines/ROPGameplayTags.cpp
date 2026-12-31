@@ -82,6 +82,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Ability_Peace, "Ability.Peace");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_BossEntry, "Ability.Reaction.BossEntry");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_BossPhaseReset, "Ability.Reaction.BossPhaseReset");
+    UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_Travel, "Ability.Reaction.Travel");
     UE_DEFINE_GAMEPLAY_TAG(Ability_Reaction_FallDamage, "Ability.Reaction.FallDamage");
 #pragma endregion
 
@@ -114,6 +115,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(State_Reaction_Landing, "State.Reaction.Landing");
     UE_DEFINE_GAMEPLAY_TAG(State_Reaction_BossEntry, "State.Reaction.BossEntry");
     UE_DEFINE_GAMEPLAY_TAG(State_Reaction_BossPhaseReset, "State.Reaction.BossPhaseReset");
+    UE_DEFINE_GAMEPLAY_TAG(State_Reaction_Travel, "State.Reaction.Travel");
     UE_DEFINE_GAMEPLAY_TAG(State_Reaction_GettingUp, "State.Reaction.GettingUp");
     UE_DEFINE_GAMEPLAY_TAG(State_Reaction_Hit, "State.Reaction.Hit");
     UE_DEFINE_GAMEPLAY_TAG(State_Reaction_Hit_WirePulled, "State.Reaction.Hit.WirePulled");
@@ -248,6 +250,9 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_BossEntry_Walk, "Event.Character.BossEntry.Walk");
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_BossEntry_Follow, "Event.Character.BossEntry.Follow");
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_BossPhaseReset, "Event.Character.BossPhaseReset");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Character_Travel, "Event.Character.Travel");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Character_Travel_Depart, "Event.Character.Travel.Depart");
+    UE_DEFINE_GAMEPLAY_TAG(Event_Character_Travel_Arrive, "Event.Character.Travel.Arrive");
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_Hit, "Event.Character.Hit");
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_WirePulled, "Event.Character.WirePulled");
     UE_DEFINE_GAMEPLAY_TAG(Event_Character_Downed_Settled, "Event.Character.Downed.Settled");

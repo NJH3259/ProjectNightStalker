@@ -7,6 +7,7 @@
 #include <Character/Interface/ROPInteractableInterface.h>
 #include "ROPTreasureChest.generated.h"
 
+class UArrowComponent;
 class UROPItemDropComponent;
 class UAnimSequence;
 class USkeletalMeshComponent;
@@ -43,6 +44,8 @@ public:
     virtual FVector GetInteractionLocation() const override;
     virtual float GetInteractionRadius() const override;
     virtual FText GetInteractionDisplayName() const override { return DisplayName; }
+    /* 닫혀 있을 때는 서 있는 각도에 따라 가능 여부가 바뀐다 */
+    virtual bool NeedsContinuousCheck() const override { return ChestState == EROPTreasureChestState::Closed; }
 #pragma endregion
 
 #pragma region [Parent Functions Override]
@@ -61,6 +64,9 @@ public:
 
     /* 서버 : 뚜껑을 연다. 선점한 본인이 처음 불렀을 때만 true */
     bool TryOpen(const AActor* Interactor);
+    
+    /* 여는 플레이어가 설 자리와 바라볼 방향 */
+    FTransform GetStandTransform() const;
 
 private:
     /* 서버 : 상태를 바꾸고 복제한다 */
@@ -68,6 +74,9 @@ private:
 
     /* 서버 : 선점한 플레이어 정보를 지운다 */
     void ClearClaimer();
+    
+    /* 상자 정면의 열 수 있는 각도 안에 있는지 */
+    bool IsInFront(const AActor* Interactor) const;
 
     UFUNCTION()
     void OnRep_ChestState();
@@ -93,6 +102,10 @@ protected:
     /* 애니메이션에서 뚜껑이 열리기 시작하는 시간 (원작 MT_TreasureChest는 2.49초부터 재생한다) */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "TreasureChest|Animation", meta = (ClampMin = "0.0", ForceUnits = "s"))
     float OpenAnimationStartTime = 2.49f;
+    
+    /* 정면에서 좌우로 이 각도 안에서만 열 수 있다 */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "TreasureChest", meta = (ClampMin = "0.0", ClampMax = "180.0", ForceUnits = "deg"))
+    float OpenHalfAngle = 60.f;
 
 private:
     UPROPERTY(ReplicatedUsing = OnRep_ChestState)
@@ -122,6 +135,10 @@ protected:
     /* 드랍 테이블과 픽업 BP는 상자 BP마다 지정한다 */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
     TObjectPtr<UROPItemDropComponent> ItemDropComponent;
+    
+    /* 여는 플레이어가 설 자리. 화살표는 상자를 바라보게 둔다 (화살표의 반대쪽이 상자의 정면이다) */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+    TObjectPtr<UArrowComponent> StandPoint;
 
 private:
     /* BP 자식이 추가한 상자 메시 */

@@ -6,6 +6,7 @@
 #include "ROPGA_InteractBase.h"
 #include "ROPGA_OpenTreasureChest.generated.h"
 
+class AROPTreasureChest;
 /**
  * 보물 상자 열기 Ability
  *
@@ -42,6 +43,10 @@ private:
 
     /* 서버 : 대상을 다시 검사하고 상자를 연다. 이미 열었으면 무시 */
     void OpenChest();
+    
+    /* 설 자리로 이동 준비 : 워핑 목표를 넣고 상자·다른 캐릭터를 통과하게 한다 (서버와 조작 중인 클라이언트) */
+    void BeginMoveToStand(AROPTreasureChest* Chest);
+    void EndMoveToStand();
 
 private:
     /* 여는 몽타주의 동작 이름. 없으면 몽타주 없이 바로 연다 */
@@ -50,4 +55,14 @@ private:
 
     /* 서버 전용 : 이번 발동에서 이미 열었는지 */
     bool bChestOpened = false;
+    
+    /* 설 자리의 모션 워핑 대상 이름. 몽타주 워핑 구간의 이름과 같아야 한다 */
+    UPROPERTY(EditDefaultsOnly, Category = "TreasureChest")
+    FName StandWarpTargetName = TEXT("ChestStand");
+
+    /* 캐릭터 통과의 출처 번호. 몽타주 인스턴스 ID(0 이상), 보스 입장(-24001)과 겹치지 않는 값 */
+    static constexpr int32 PassThroughSourceId = -24002;
+
+    /* 끝날 때 되돌릴 것이 있는지 */
+    bool bMovingToStand = false;
 };

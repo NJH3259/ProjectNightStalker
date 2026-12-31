@@ -11,6 +11,8 @@
 #include <GlobalDefines/ROPLogDefines.h>
 #include <Item/Components/ROPItemDropComponent.h>
 
+#include "Components/ArrowComponent.h"
+
 AROPTreasureChest::AROPTreasureChest()
 {
     bReplicates = true;
@@ -28,6 +30,13 @@ AROPTreasureChest::AROPTreasureChest()
     checkf(ItemSpawnPoint, TEXT("[%s], Invalid ItemSpawnPoint"), LOG_CALLINFO);
     ItemSpawnPoint->SetupAttachment(SceneRoot);
     ItemSpawnPoint->SetRelativeLocation(FVector(0.f, 0.f, 30.f));
+    
+    StandPoint = CreateDefaultSubobject<UArrowComponent>(TEXT("StandPoint"));
+    checkf(StandPoint, TEXT("[%s], Invalid StandPoint"), LOG_CALLINFO);
+    StandPoint->SetupAttachment(SceneRoot);
+    StandPoint->SetRelativeLocation(FVector(77.f, 0.f, 0.f));
+    StandPoint->SetRelativeRotation(FRotator(0.f, 180.f, 0.f));
+    StandPoint->SetHiddenInGame(true);
 
     ItemDropComponent = CreateDefaultSubobject<UROPItemDropComponent>(TEXT("ItemDropComponent"));
     checkf(ItemDropComponent, TEXT("[%s], Invalid ItemDropComponent"), LOG_CALLINFO);
@@ -39,7 +48,9 @@ FGameplayTag AROPTreasureChest::GetInteractionEventTag(const AActor* Interactor)
     switch (ChestState)
     {
     case EROPTreasureChestState::Closed:
-        return ROPGameplayTags::Event_Interact_TreasureChest;
+        return IsInFront(Interactor)
+            ? FGameplayTag(ROPGameplayTags::Event_Interact_TreasureChest)
+            : FGameplayTag();
 
     case EROPTreasureChestState::Opening:
         /* 선점한 본인만 유효하다 (서버가 열기 직전에 다시 검사할 때 통과해야 한다).
@@ -132,6 +143,11 @@ bool AROPTreasureChest::TryOpen(const AActor* Interactor)
     return true;
 }
 
+FTransform AROPTreasureChest::GetStandTransform() const
+{
+    return StandPoint->GetComponentTransform();
+}
+
 void AROPTreasureChest::SetChestState(EROPTreasureChestState NewState)
 {
     ChestState = NewState;
@@ -146,6 +162,24 @@ void AROPTreasureChest::ClearClaimer()
         ClaimerActor->OnDestroyed.RemoveDynamic(this, &ThisClass::HandleClaimerDestroyed);
     }
     Claimer.Reset();
+}
+
+bool AROPTreasureChest::IsInFront(const AActor* Interactor) const
+{
+    if (!Interactor)
+    {
+        return false;
+    }
+
+    const FVector Front = -StandPoint->GetForwardVector().GetSafeNormal2D();
+    const FVector ToInteractor = (Interactor->GetActorLocation() - GetInteractionLocation()).GetSafeNormal2D();
+
+    /* 서버가 보는 원격 플레이어는 지연만큼 위치가 다를 수 있어 조금 더 허용한다 */
+    const APawn* InteractorPawn = Cast<APawn>(Interactor);
+    const bool bRemoteOnServer = HasAuthority() && InteractorPawn && !InteractorPawn->IsLocallyControlled();
+    const float AllowedAngle = FMath::Min(OpenHalfAngle + (bRemoteOnServer ? 15.f : 0.f), 180.f);
+
+    return FVector::DotProduct(Front, ToInteractor) >= FMath::Cos(FMath::DegreesToRadians(AllowedAngle));
 }
 
 void AROPTreasureChest::OnRep_ChestState()
@@ -175,11 +209,13 @@ void AROPTreasureChest::PlayOpenAnimation() const
     const float AnimationLength = OpenAnimation->GetPlayLength();
 
     /* GameState가 아직 없으면 접속 직후이므로 이미 열린 상자로 본다 */
-    const AGameStateBase* GameState = GetWorld()->GetGameState();
-    const float Elapsed = GameState
-        ? FMath::Max(0.f, static_cast<float>(GameState->GetServerWorldTimeSeconds()) - OpenServerTime)
-        : AnimationLength;
-    const float StartPosition = FMath::Min(OpenAnimationStartTime + Elapsed, AnimationLength);
+    float StartPosition = AnimationLength;
+    if (const AGameStateBase* GameState = GetWorld()->GetGameState())
+    {
+        /* 지난 시간에 에셋의 배속(Rate Scale)을 곱해야 다른 플레이어가 보는 뚜껑 위치와 맞는다 */
+        const float Elapsed = FMath::Max(0.f, static_cast<float>(GameState->GetServerWorldTimeSeconds()) - OpenServerTime);
+        StartPosition = FMath::Min(OpenAnimationStartTime + Elapsed * OpenAnimation->RateScale, AnimationLength);
+    }
 
     /* 반복하지 않으므로 끝나면 마지막 자세(열린 모습)로 멈춘다 */
     ChestMesh->PlayAnimation(OpenAnimation, false);
