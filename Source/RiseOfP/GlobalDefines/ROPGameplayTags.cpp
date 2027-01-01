@@ -96,6 +96,8 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(State_Sprint_Recent, "State.Sprint.Recent");
     UE_DEFINE_GAMEPLAY_TAG(State_Stamina, "State.Stamina");
     UE_DEFINE_GAMEPLAY_TAG(State_Stamina_RegenBlock, "State.Stamina.RegenBlock");
+    UE_DEFINE_GAMEPLAY_TAG(State_GuardRegain, "State.GuardRegain");
+    UE_DEFINE_GAMEPLAY_TAG(State_GuardRegain_DecayDelay, "State.GuardRegain.DecayDelay");
     UE_DEFINE_GAMEPLAY_TAG(State_Guard, "State.Guard");
     UE_DEFINE_GAMEPLAY_TAG(State_Guard_InputPress, "State.Guard.InputPress");
     UE_DEFINE_GAMEPLAY_TAG(State_Guard_Guarding, "State.Guard.Guarding");
@@ -214,6 +216,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Data_Stat_Player, "Data.Stat.Player");
     UE_DEFINE_GAMEPLAY_TAG(Data_Stat_Player_Stamina, "Data.Stat.Player.Stamina");
     UE_DEFINE_GAMEPLAY_TAG(Data_Stat_Player_Fable, "Data.Stat.Player.Fable");
+    UE_DEFINE_GAMEPLAY_TAG(Data_Stat_Player_GuardRegain, "Data.Stat.Player.GuardRegain");
     UE_DEFINE_GAMEPLAY_TAG(Data_Stat_Monster, "Data.Stat.Monster");
     UE_DEFINE_GAMEPLAY_TAG(Data_Stat_Monster_GroggyGauge, "Data.Stat.Monster.GroggyGauge");
     UE_DEFINE_GAMEPLAY_TAG(Data_Damage, "Data.Damage");
@@ -227,6 +230,7 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(Data_Growth_MaxStamina, "Data.Growth.MaxStamina");
     UE_DEFINE_GAMEPLAY_TAG(Data_Growth_MaxLegionGauge, "Data.Growth.MaxLegionGauge");
     UE_DEFINE_GAMEPLAY_TAG(Data_Growth_Defense, "Data.Growth.Defense");
+    UE_DEFINE_GAMEPLAY_TAG(Data_Growth_MaxGuardRegain, "Data.Growth.MaxGuardRegain");
 #pragma endregion
 
 #pragma region [Event]

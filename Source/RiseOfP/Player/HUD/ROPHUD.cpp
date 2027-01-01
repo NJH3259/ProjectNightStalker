@@ -37,12 +37,15 @@
 #include <Player/Controller/ROPPlayerController.h>
 #include <AbilitySystem/Attributes/ROPAttributeSetCommon.h>
 #include <AbilitySystem/Attributes/ROPAttributeSetPlayer.h>
+#include <AbilitySystem/Attributes/ROPAttributeSetMonster.h>
 #include <GlobalDefines/ROPLogDefines.h>
 #include <GlobalDefines/ROPGameplayTags.h>
 #include <Player/Input/ROPInputComponent.h>
 #include <Data/Coop/ROPCoopRules.h>
+#include <Engine/GameInstance.h>
 #include <UI/ViewModel/ROPViewModelInventory.h>
 #include <UI/ViewModel/ROPViewModelQuickSlot.h>
+#include <UI/ViewModel/ROPViewModelActiveWeapon.h>
 #include <UI/ViewModel/ROPViewModelEquipment.h>
 #include <UI/ViewModel/ROPViewModelInventoryItem.h>
 #include <UI/ViewModel/ROPViewModelCurrency.h>
@@ -349,6 +352,8 @@ void AROPHUD::BindBoss(AROPMonsterBase* NewBoss)
                 .AddUObject(this, &ThisClass::HandleBossHealthChanged);
             BossMaxHealthChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UROPAttributeSetCommon::GetMaxHealthAttribute())
                 .AddUObject(this, &ThisClass::HandleBossHealthChanged);
+            BossHealthRegainChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UROPAttributeSetMonster::GetHealthRegainAttribute())
+                .AddUObject(this, &ThisClass::HandleBossHealthChanged);
         }
 
         RefreshBossHealth();
@@ -369,12 +374,14 @@ void AROPHUD::UnbindBoss()
     {
         ASC->GetGameplayAttributeValueChangeDelegate(UROPAttributeSetCommon::GetHealthAttribute()).Remove(BossHealthChangedHandle);
         ASC->GetGameplayAttributeValueChangeDelegate(UROPAttributeSetCommon::GetMaxHealthAttribute()).Remove(BossMaxHealthChangedHandle);
+        ASC->GetGameplayAttributeValueChangeDelegate(UROPAttributeSetMonster::GetHealthRegainAttribute()).Remove(BossHealthRegainChangedHandle);
     }
 
     BoundBoss.Reset();
     BoundBossAbilitySystemComponent.Reset();
     BossHealthChangedHandle.Reset();
     BossMaxHealthChangedHandle.Reset();
+    BossHealthRegainChangedHandle.Reset();
 }
 
 bool AROPHUD::NotifyBossDamageDealt(AActor* Target, float Damage)
@@ -420,6 +427,7 @@ void AROPHUD::RefreshBossHealth()
     /* Max 먼저 (비율이 잠깐 1을 넘지 않게) */
     BossStatusViewModel->SetMaxHealth(ASC->GetNumericAttribute(UROPAttributeSetCommon::GetMaxHealthAttribute()));
     BossStatusViewModel->SetHealth(ASC->GetNumericAttribute(UROPAttributeSetCommon::GetHealthAttribute()));
+    BossStatusViewModel->SetHealthRegain(ASC->GetNumericAttribute(UROPAttributeSetMonster::GetHealthRegainAttribute()));
 }
 
 void AROPHUD::RefreshBossStatusVisible()
@@ -495,6 +503,12 @@ void AROPHUD::BindInputComponent()
     {
         InputConfigsChangedHandle = ROPInputComponent->OnBoundInputConfigsChanged.AddUObject(this, &ThisClass::OnBoundInputConfigsChanged);
         BoundInputComponent = ROPInputComponent;
+
+        /* 무기 칸의 페이블아츠 키 안내 */
+        if (ActiveWeaponViewModel)
+        {
+            ActiveWeaponViewModel->SetInputComponent(ROPInputComponent);
+        }
     }
 }
 
@@ -608,6 +622,11 @@ void AROPHUD::CreateViewModels()
     QuickSlotViewModel = NewObject<UROPViewModelQuickSlot>(this);
     QuickSlotViewModel->Initialize(InventoryViewModel);
     Register(UROPViewModelQuickSlot::StaticClass(), QuickSlotViewModelName, QuickSlotViewModel);
+
+    /* 무기 칸 (퀵슬롯처럼 인벤토리 ViewModel을 따라간다) */
+    ActiveWeaponViewModel = NewObject<UROPViewModelActiveWeapon>(this);
+    ActiveWeaponViewModel->Initialize(InventoryViewModel);
+    Register(UROPViewModelActiveWeapon::StaticClass(), ActiveWeaponViewModelName, ActiveWeaponViewModel);
     
     /* 장비 창 (퀵슬롯처럼 인벤토리 ViewModel을 따라간다) */
     EquipmentViewModel = NewObject<UROPViewModelEquipment>(this);
@@ -693,6 +712,7 @@ void AROPHUD::ReleaseViewModels()
                                                         SettingViewModel,
                                                         InventoryViewModel,
                                                         QuickSlotViewModel,
+                                                        ActiveWeaponViewModel,
                                                         EquipmentViewModel,
                                                         CurrencyViewModel,
                                                         GrowthViewModel,
@@ -735,6 +755,12 @@ void AROPHUD::ReleaseViewModels()
         QuickSlotViewModel->Deinitialize();
     }
     QuickSlotViewModel = nullptr;
+
+    if (ActiveWeaponViewModel)
+    {
+        ActiveWeaponViewModel->Deinitialize();
+    }
+    ActiveWeaponViewModel = nullptr;
 
     if (EquipmentViewModel)
     {
@@ -1455,6 +1481,7 @@ void AROPHUD::BindAbilitySystem(UAbilitySystemComponent* ASC)
 
     Bind(UROPAttributeSetCommon::GetHealthAttribute(), &ThisClass::OnHealthChanged);
     Bind(UROPAttributeSetCommon::GetMaxHealthAttribute(), &ThisClass::OnMaxHealthChanged);
+    Bind(UROPAttributeSetPlayer::GetGuardRegainAttribute(), &ThisClass::OnGuardRegainChanged);
     Bind(UROPAttributeSetPlayer::GetStaminaAttribute(), &ThisClass::OnStaminaChanged);
     Bind(UROPAttributeSetPlayer::GetMaxStaminaAttribute(), &ThisClass::OnMaxStaminaChanged);
     Bind(UROPAttributeSetPlayer::GetFableAttribute(), &ThisClass::OnFableChanged);
@@ -1482,6 +1509,7 @@ void AROPHUD::BindAbilitySystem(UAbilitySystemComponent* ASC)
     /* 현재 값으로 한 번 채움 (Max 먼저) */
     PlayerStatusViewModel->SetMaxHealth(ASC->GetNumericAttribute(UROPAttributeSetCommon::GetMaxHealthAttribute()));
     PlayerStatusViewModel->SetHealth(ASC->GetNumericAttribute(UROPAttributeSetCommon::GetHealthAttribute()));
+    PlayerStatusViewModel->SetGuardRegain(ASC->GetNumericAttribute(UROPAttributeSetPlayer::GetGuardRegainAttribute()));
     PlayerStatusViewModel->SetMaxStamina(ASC->GetNumericAttribute(UROPAttributeSetPlayer::GetMaxStaminaAttribute()));
     PlayerStatusViewModel->SetStamina(ASC->GetNumericAttribute(UROPAttributeSetPlayer::GetStaminaAttribute()));
     PlayerStatusViewModel->SetMaxFable(ASC->GetNumericAttribute(UROPAttributeSetPlayer::GetMaxFableAttribute()));
@@ -1523,6 +1551,11 @@ void AROPHUD::OnHealthChanged(const FOnAttributeChangeData& Data)
 void AROPHUD::OnMaxHealthChanged(const FOnAttributeChangeData& Data)
 {
     PlayerStatusViewModel->SetMaxHealth(Data.NewValue);
+}
+
+void AROPHUD::OnGuardRegainChanged(const FOnAttributeChangeData& Data)
+{
+    PlayerStatusViewModel->SetGuardRegain(Data.NewValue);
 }
 
 void AROPHUD::OnStaminaChanged(const FOnAttributeChangeData& Data)
