@@ -128,6 +128,9 @@ namespace ROPGameplayTags
     /* 스태미나 자연 회복 정지 (몽타주의 "Stamina Regen Block (ROP)" 구간 동안 콤보 어빌리티가 적용하는 GE_StaminaRegenBlock이 부여한다. GE_StaminaRegen이 이 태그가 있으면 멈춘다) */
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Stamina);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Stamina_RegenBlock);
+    /* 가드 리게인 감소 대기 (가드로 쌓일 때마다 GE_GuardRegainDecayDelay가 부여한다. GE_GuardRegainDecay가 이 태그가 있으면 멈춘다) */
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_GuardRegain);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_GuardRegain_DecayDelay);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Guard);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Guard_InputPress);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Guard_Guarding);
@@ -306,6 +309,7 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Player);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Player_Stamina);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Player_Fable);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Player_GuardRegain);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Monster);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Stat_Monster_GroggyGauge);
     /* 피해량 (피해 GE의 SetByCaller) */
@@ -325,6 +329,7 @@ namespace ROPGameplayTags
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Growth_MaxStamina);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Growth_MaxLegionGauge);
     RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Growth_Defense);
+    RISEOFP_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Growth_MaxGuardRegain);
 #pragma endregion
 
 #pragma region [Event]
