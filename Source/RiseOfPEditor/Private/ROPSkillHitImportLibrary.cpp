@@ -267,6 +267,15 @@ namespace ROPSkillHitImport
             /* Fable */
             Row.FableGainRatio = GetFloat(Src, TEXT("_attack_gain_frenzy_point_ratio")) / RatioScale;
 
+            /* Guard Regain */
+            Row.GuardRegainHealRatio = GetFloat(Src, TEXT("_guard_regain_attack_heal_ratio")) / RatioScale;
+
+            /* Durability : the original spends the attacker's weapon durability only on direct weapon hits (E_WEAPON) */
+            Row.DurabilityCostRatio = GetString(Src, TEXT("_skill_hit_type")).EndsWith(TEXT("E_WEAPON"))
+                && !GetString(Src, TEXT("_skill_hit_type")).EndsWith(TEXT("E_PROJECTILE_WEAPON"))
+                ? GetFloat(Src, TEXT("_sharpness_reduce_value_ratio")) / RatioScale : 0.f;
+            Row.GuardDurabilityCostRatio = GetFloat(Src, TEXT("_guard_sharpness_durability_ratio")) / RatioScale;
+
             /* Hit FX (which hit effect to show : level, angle, off) */
             Row.HitFxLevel = ToHitFxLevel(GetString(Src, TEXT("_hit_fx_level")));
             Row.HitFxAngle = GetFloat(Src, TEXT("_hit_fx_angle"));

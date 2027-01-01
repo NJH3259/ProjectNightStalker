@@ -446,5 +446,6 @@ namespace ROPGameplayTags
     UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Mark_RoseSword_ExplodeHandle, "GameplayCue.Mark.RoseSword.ExplodeHandle");
     UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Character_HitFx, "GameplayCue.Character.HitFx");
     UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Buff_Fable_StaminaUp, "GameplayCue.Buff.Fable.StaminaUp");
+    UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Item_Recharge, "GameplayCue.Item.Recharge");
 #pragma endregion
 }
